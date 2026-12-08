@@ -2,3 +2,4 @@ docs/superpowers/
 *.qslog
 .dev/
 .superpowers/
+__pycache__/

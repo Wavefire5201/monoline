@@ -17,7 +17,7 @@ Item {
   Rectangle {
     id: frame
     anchors { fill: parent; topMargin: root.ttlHalf }
-    color: Theme.bgAlpha
+    color: Theme.bg
     border { width: 1; color: root.accent }
   }
 

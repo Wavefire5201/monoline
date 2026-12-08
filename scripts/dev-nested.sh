@@ -6,6 +6,9 @@
 #   shot FILE        screenshot the nested output
 #   env              print the nested env (eval it to run clients inside)
 #   ipc ARGS...      qs ipc call ARGS against the dev instance
+#   dbus CMD...      run CMD on the private bus of a `run --dbus` instance
+#   type ARGS...     wtype ARGS into the nested compositor
+#   log              print the dev instance log
 #   stop             stop hairline and the nested compositor
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -80,6 +83,7 @@ case ${1:-} in
   env) cat "$DEV/nested.env"; echo "HAIRLINE_CONFIG_DIR=$HAIRLINE_CONFIG_DIR"; echo "HAIRLINE_STATE_DIR=$HAIRLINE_STATE_DIR" ;;
   ipc) shift; load_env; timeout 5 qs -p "$ROOT" ipc call "$@" ;;
   log) cat "$DEV/qs.log" ;;
+  type) shift; load_env; wtype "$@" ;;  # keys go to the nested compositor only
   dbus) shift  # run a command on the private bus of a `run --dbus` instance
         qpid=$(pgrep -g "$(cat "$DEV/qs.pgid")" -x qs)
         DBUS_SESSION_BUS_ADDRESS=$(tr '\0' '\n' < "/proc/$qpid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p') "$@" ;;

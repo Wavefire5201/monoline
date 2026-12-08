@@ -9,6 +9,7 @@ Singleton {
   id: root
 
   readonly property string dir: Quickshell.env("HAIRLINE_CONFIG_DIR") || Quickshell.env("HOME") + "/.config/hairline"
+  readonly property string cacheDir: Quickshell.env("HAIRLINE_CACHE_DIR") || (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/hairline"
   readonly property string stateDir: Quickshell.env("HAIRLINE_STATE_DIR") || Quickshell.env("HOME") + "/.local/state/hairline"
 
   property alias font: adapter.font

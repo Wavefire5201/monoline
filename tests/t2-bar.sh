@@ -26,5 +26,7 @@ for _ in $(seq 1 40); do [[ $($D ipc bar titleText) == *very-long* ]] && break; 
 [[ $($D ipc bar titleText) == *very-long* ]] || fail "title did not update to the long window"
 read -r tr rl < <($D ipc bar layout | jq -r '"\(.titleRight) \(.rightLeft)"')
 (( tr <= rl )) || fail "title right edge $tr overlaps right group at $rl"
-nested hyprctl dispatch 'hl.dsp.window.close({ window = "class:t2long" })' >/dev/null 2>&1 || true
+# Kill by pid: a polite close makes kitty ask "are you sure?" while sleep runs.
+kpid=$(nested hyprctl clients -j | jq -r '.[] | select(.class == "t2long") | .pid')
+[[ -n $kpid ]] && kill "$kpid"
 echo "PASS t2-bar"

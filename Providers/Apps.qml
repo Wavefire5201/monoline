@@ -1,0 +1,120 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import qs.Services
+import "../Helpers/Fuzzy.js" as Fuzzy
+
+// Desktop applications. Ranked by fuzzy score, then how often they were opened from the launcher
+// (usage.json in the state dir), then name.
+// Each entry's item and lowercased haystack are built once per index, so a keystroke only scores and
+// sorts: the launcher's views keep delegates for items they have seen (ScriptModel, keyed by id).
+Scope {
+  id: root
+  property var usage: ({})
+  readonly property int limit: 60
+  property int total: 0
+  property var index: null  // [{e, hay, item}], rebuilt by reindex()
+
+  function reindex(): void {
+    root.index = DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => ({
+      e,
+      hay: [e.name, e.genericName, (e.keywords ?? []).join(" "), e.comment, e.id].map(f => (f ?? "").toLowerCase()),
+      item: null,
+    }));
+    root.total = root.index.length;
+    Icons.request(root.index.map(x => x.e.icon));
+  }
+
+  // New icon paths arrived: rebuild items on next query.
+  function dropItems(): void { for (const x of root.index ?? []) x.item = null; }
+
+  function query(q: string): var {
+    if (!root.loaded) root.load();
+    if (!root.index) root.reindex();
+    const scored = [];
+    for (const x of root.index) {
+      const s = Fuzzy.best(q, x.hay, true);
+      if (s !== null) scored.push({ x, s, u: root.usage[x.e.id]?.count ?? 0 });
+    }
+    scored.sort((a, b) => b.s - a.s || b.u - a.u || a.x.hay[0].localeCompare(b.x.hay[0]));
+    return scored.slice(0, root.limit).map(({ x }) => x.item ?? (x.item = root.item(x.e)));
+  }
+
+  function item(e): var {
+    const id = "app:" + e.id;
+    return {
+      id,
+      section: "apps",
+      title: e.name,
+      sub: e.genericName || e.comment || "",
+      kind: "app",
+      icon: Icons.url(e.icon),
+      glyph: "",
+      image: "",
+      // A getter, so usage and running state are current whenever the preview shows.
+      get preview() {
+        const used = root.usage[e.id];
+        const ws = root.runningOn(e);
+        return {
+          title: e.name,
+          sub: e.id,
+          rows: [
+            ["exec", e.execString],
+            ["opened", used ? `${used.count}×` : "never"],
+            ["last", used ? root.ago(used.last) : "—"],
+            ["running", ws ? `yes · ws ${ws}` : "no"],
+          ],
+        };
+      },
+      run: () => root.launch(e),
+      actions: [{ id: id + ":open", title: "open", run: () => root.launch(e) }]
+        .concat((e.actions ?? []).map((a, i) => ({
+          id: `${id}:a${i}`,
+          title: a.name.toLowerCase(),
+          run: () => { root.record(e.id); a.execute(); },
+        }))),
+    };
+  }
+
+  function launch(e): void {
+    root.record(e.id);
+    e.execute();
+  }
+
+  function record(id: string): void {
+    const u = Object.assign({}, root.usage);
+    u[id] = { count: (u[id]?.count ?? 0) + 1, last: Date.now() };
+    root.usage = u;
+    file.setText(JSON.stringify(u));
+  }
+
+  // Workspace of an open window of this app, or 0.
+  function runningOn(e): int {
+    const ids = [e.id, e.startupClass].filter(Boolean).map(s => s.toLowerCase());
+    const t = Hyprland.toplevels.values.find(t => ids.includes((t.lastIpcObject?.class ?? "").toLowerCase()));
+    return t?.workspace?.id ?? 0;
+  }
+
+  function ago(ms: real): string {
+    const m = Math.round((Date.now() - ms) / 60000);
+    if (m < 1) return "just now";
+    if (m < 60) return `${m}m ago`;
+    if (m < 1440) return `${Math.round(m / 60)}h ago`;
+    return `${Math.round(m / 1440)}d ago`;
+  }
+
+  // Read synchronously on first query so the first frame is already ranked by usage.
+  property bool loaded: false
+  function load(): void {
+    root.loaded = true;
+    try { root.usage = JSON.parse(file.text() || "{}") ?? {}; } catch (e) { root.usage = {}; }
+  }
+
+  FileView {
+    id: file
+    path: Settings.stateDir + "/usage.json"
+    blockLoading: true
+    printErrors: false  // missing until the first launch
+  }
+}

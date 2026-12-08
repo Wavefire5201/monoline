@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Task 6: launcher opens, filters as you type, Enter launches and records usage, Esc closes,
+# both looks render, and RAM after 5 open/close cycles.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+D=scripts/dev-nested.sh
+export HAIRLINE_CONFIG_DIR=$PWD/.dev/t6-config HAIRLINE_STATE_DIR=$PWD/.dev/t6-state
+fail() { echo "FAIL: $*"; exit 1; }
+L() { $D ipc launcher "$@"; }
+waitfor() { local cond=$1 msg=$2; for _ in $(seq 1 40); do eval "$cond" && return 0; sleep 0.1; done; fail "$msg"; }
+# x y of a layer surface on HL-TEST, in output-local coordinates.
+nested_layer() { (source .dev/nested.env; export HYPRLAND_INSTANCE_SIGNATURE
+  hyprctl layers -j | jq -r --arg ns "$1" '.["HL-TEST"].levels[][] | select(.namespace == $ns) | "\(.x - 3000) \(.y)"' | head -1); }
+errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
+
+# A desktop entry whose Exec leaves a marker file.
+data=$PWD/.dev/t6-data
+mkdir -p "$data/applications"
+cat > "$data/applications/hairline-test.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Hairline Test App
+Comment=launcher test target
+Exec=touch $PWD/.dev/t6-launched
+Icon=kitty
+EOF
+export XDG_DATA_DIRS=$data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+rm -rf "$HAIRLINE_STATE_DIR" "$HAIRLINE_CONFIG_DIR" .dev/t6-launched
+
+$D run
+errors
+[[ $(L isOpen) == false ]] || fail "launcher open at startup"
+
+# fzf look: type, Enter launches, usage recorded, launcher closes.
+L toggle
+waitfor '[[ $(L isOpen) == true ]]' "toggle did not open the launcher"
+$D type 'hairline test'
+waitfor '[[ $(L results | head -1) == "Hairline Test App" ]]' "typing did not filter to the test app (got: $(L results | head -3 | tr '\n' '|'))"
+$D shot .dev/t6-fzf.png
+$D type -k Return
+waitfor '[[ -f .dev/t6-launched ]]' "Enter did not launch the app"
+waitfor '[[ $(L isOpen) == false ]]' "launcher stayed open after launching"
+waitfor 'jq -e ".\"hairline-test\".count == 1" "$HAIRLINE_STATE_DIR/usage.json" >/dev/null 2>&1' "usage not recorded"
+
+# With many results the first row is highlighted (sample its background right of the title).
+# Re-shoot while Hyprland's layer fade-in finishes.
+highlighted() {
+  local lx ly px
+  read -r lx ly < <(nested_layer hairline-launcher)
+  for _ in $(seq 1 8); do
+    $D shot .dev/t6-sel.png
+    px=$(magick .dev/t6-sel.png -format "%[hex:p{$((lx + 300)),$((ly + 70))}]" info:)
+    [[ ${px,,} == 2e383c* ]] && return 0
+    sleep 0.25
+  done
+  fail "first row not highlighted after '$1' (pixel #$px)"
+}
+L toggle
+waitfor '[[ $(L isOpen) == true ]]' "launcher did not open"
+$D type 'ki'
+sleep 0.3
+highlighted ki
+$D type -k Escape
+waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
+
+# Reopens empty, most-used first; Esc closes.
+L toggle
+waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
+[[ $(L query) == "" ]] || fail "query not reset on reopen: '$(L query)'"
+[[ $(L results | head -1) == "Hairline Test App" ]] || fail "most-used app not first for an empty query"
+$D type -k Escape
+waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
+
+# Arrow keys move the selection; Tab cycles modes.
+L toggle
+waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
+$D type -k Down
+[[ $(L selected) == 1 ]] || fail "Down did not move the selection ($(L selected))"
+$D type -k Tab
+[[ $(L mode) != "" ]] || fail "Tab did not change mode"
+$D type -k Escape
+
+# Palette look renders live.
+$D ipc settings setLauncherLook palette
+L open ""
+waitfor '[[ $(L isOpen) == true ]]' "palette look did not open"
+$D type 'ki'
+sleep 0.3
+[[ $(L look) == palette ]] || fail "launcher not in palette look"
+$D shot .dev/t6-palette.png
+$D type -k Escape
+$D ipc settings setLauncherLook fzf
+errors
+
+# RAM after 5 cycles.
+for _ in 1 2 3 4 5; do L toggle; sleep 0.4; $D type 'fi'; sleep 0.3; $D type -k Escape; sleep 0.3; done
+sleep 3
+qpid=$(pgrep -g "$(cat .dev/qs.pgid)" -x qs)
+awk '/^Pss:/{p=$2}/^Private_Clean:/{u+=$2}/^Private_Dirty:/{u+=$2}END{printf "RAM after 5 launcher cycles: USS %.1f MB  PSS %.1f MB\n",u/1024,p/1024}' /proc/$qpid/smaps_rollup
+# The incremental JS GC (Qt 6.8+) lets the heap balloon to 50-110 MB under launcher typing and never
+# gives it back; shell.qml turns it off. Guard the heap, not total USS (that varies with the desktop).
+js=$(awk '/^[0-9a-f]+-[0-9a-f]+ /{j=($0 ~ /JSGCHeap/)} j&&/^Private_(Clean|Dirty):/{k+=$2} END{print int(k/1024)}' /proc/$qpid/smaps)
+echo "JS heap: $js MB"
+(( js < 20 )) || fail "JS GC heap is $js MB after 5 cycles (want < 20): is QV4_GC_TIMELIMIT=0 still set?"
+echo "PASS t6-launcher"

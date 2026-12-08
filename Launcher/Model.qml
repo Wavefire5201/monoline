@@ -1,0 +1,107 @@
+import QtQuick
+import Quickshell
+import qs.Providers
+import qs.Services
+
+// Launcher state shared by both looks: query, mode, results, selection and the ^k actions list.
+// Item shape: {id, section, title, sub, kind, icon, glyph, image, preview, run(), actions: [{title, run()}]}
+Scope {
+  id: model
+  property string query: ""
+  property string mode: ""
+  property int selected: 0
+  property bool actionsOpen: false
+  property int actionSelected: 0
+
+  // Tab order. "" searches every provider.
+  readonly property var modes: [
+    { id: "", name: "run" },
+    { id: "apps", name: "apps" },
+    { id: "clip", name: "clipboard" },
+    { id: "emoji", name: "emoji" },
+  ]
+  readonly property string modeName: modes.find(m => m.id === mode)?.name ?? mode
+  readonly property string placeholder: ({ "": "search apps, clipboard, :emoji, math", apps: "search apps", clip: "search clipboard", emoji: "search emoji" })[mode] ?? ""
+  readonly property var sectionNames: ({ apps: "applications", clip: "clipboard", calc: "calculator", commands: "commands", emoji: "emoji" })
+
+  // Not a binding: DesktopEntries fills in one entry at a time on first use, and a binding re-ran the
+  // whole query per entry (259× on open, ~130 MB of garbage). Refresh explicitly, debounce the rest.
+  property var items: []
+
+  // keep: a background refresh (link cards, thumbnails, icons landing) leaves the selection on the
+  // same item; a new query or mode starts at the top.
+  function refresh(keep: bool): void {
+    const q = model.query.trim();
+    const keepId = keep ? model.current?.id : undefined;
+    let next;
+    switch (model.mode) {
+    case "":
+      // ":name" picks an emoji; otherwise answers and commands sit above apps, clipboard hits below.
+      next = q.startsWith(":") ? emoji.query(q.slice(1), 60)
+           : calc.query(q).concat(cmds.query(q, 5), apps.query(q), q ? clip.query(q, 3) : []);
+      break;
+    case "apps": next = apps.query(q); break;
+    case "clip": next = clip.query(q, 100); break;
+    case "emoji": next = emoji.query(q, 300); break;
+    default: next = [];
+    }
+    model.items = next;
+    const i = keepId ? next.findIndex(x => x.id === keepId) : -1;
+    if (i > 0) model.selected = i;
+  }
+  readonly property int total: mode === "clip" ? clip.entries.length : mode === "emoji" ? (emoji.list?.length ?? 0) : apps.total
+  readonly property var current: items[selected] ?? null
+  readonly property var actions: current?.actions ?? []
+
+  onItemsChanged: { selected = 0; actionsOpen = false; }
+  onQueryChanged: refresh()
+  onModeChanged: { query = ""; refresh(); }
+
+  Timer { id: settle; interval: 60; onTriggered: { apps.reindex(); model.refresh(true); } }
+  Connections {
+    target: DesktopEntries.applications
+    function onValuesChanged() { settle.restart(); }
+  }
+  Connections {
+    target: Icons
+    function onRevisionChanged() { apps.dropItems(); model.refresh(true); }
+  }
+
+  function move(d: int): void {
+    if (actionsOpen) actionSelected = Math.max(0, Math.min(actions.length - 1, actionSelected + d));
+    else selected = Math.max(0, Math.min(items.length - 1, selected + d));
+  }
+
+  function cycleMode(d: int): void {
+    const i = modes.findIndex(m => m.id === mode);
+    mode = modes[(i + d + modes.length) % modes.length].id;
+  }
+
+  function toggleActions(): void {
+    if (!current || actions.length === 0) return;
+    actionSelected = 0;
+    actionsOpen = !actionsOpen;
+  }
+
+  // Runs the selection (or the selected action); returns true if the launcher should close.
+  function activate(): bool {
+    const target = actionsOpen ? actions[actionSelected] : current;
+    if (!target) return false;
+    target.run();
+    return true;
+  }
+
+  Apps { id: apps }
+  Emoji { id: emoji }
+  Commands { id: cmds }
+  // An answer is part of the query's result, so it lands on top and selected (no keep).
+  Calc { id: calc; onAnswered: model.refresh() }
+  Clipboard { id: clip; onChanged: cards.restart() }
+  // Cards, favicons and thumbnails land one by one; batch their refreshes.
+  Timer { id: cards; interval: 200; onTriggered: model.refresh(true) }
+  Connections {
+    target: LinkPreview
+    function onRevisionChanged() { if (model.mode === "clip" || model.query) cards.restart(); }
+  }
+  Component.onCompleted: { clip.refresh(); refresh(); }
+}

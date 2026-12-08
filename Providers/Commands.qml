@@ -1,0 +1,51 @@
+import QtQuick
+import Quickshell
+import qs.Services
+import qs.Theme
+import "../Helpers/Fuzzy.js" as Fuzzy
+
+// Shell commands in run mode: font, launcher look, coffee, media, notifications. A command shows only
+// on a strong match (prefix, word start, substring) or a multi-word query ("font geist", "coffee on"),
+// so a two-letter app search like "fi" isn't buried under "font: …" rows.
+Scope {
+  id: root
+
+  function commands(): var {
+    const c = [];
+    for (const f of Fonts.list)
+      c.push({ key: "font:" + f.id, title: `font: ${f.name}`, sub: Settings.font === f.id ? "current font" : "switch font",
+               run: () => Settings.setFont(f.id) });
+    for (const look of ["fzf", "palette"])
+      c.push({ key: "look:" + look, title: `look: ${look}`, sub: Settings.launcherLook === look ? "current launcher look" : "switch launcher look",
+               run: () => Settings.setLauncherLook(look) });
+    for (const on of [true, false])
+      c.push({ key: "coffee:" + on, title: `coffee: ${on ? "on" : "off"}`, sub: `keep the screen awake (now ${Settings.coffee ? "on" : "off"})`,
+               aliases: ["caffeine", "idle inhibit"], run: () => Settings.coffee = on });
+    const p = Media.player;
+    if (p) {
+      const who = p.identity || "player";
+      c.push({ key: "media:toggle", title: "media: play/pause", sub: `${who}: ${p.trackTitle || "nothing"}`, aliases: ["pause", "play"], run: () => p.togglePlaying() });
+      if (p.canGoNext) c.push({ key: "media:next", title: "media: next", sub: who, aliases: ["skip"], run: () => p.next() });
+      if (p.canGoPrevious) c.push({ key: "media:prev", title: "media: previous", sub: who, run: () => p.previous() });
+    }
+    c.push({ key: "notif:dnd", title: `notifications: do not disturb ${Notifs.dnd ? "off" : "on"}`, sub: `now ${Notifs.dnd ? "on" : "off"}`,
+             aliases: ["dnd"], run: () => Notifs.dnd = !Notifs.dnd });
+    c.push({ key: "notif:clear", title: "notifications: clear", sub: `${Notifs.list.length} in history`, run: () => Notifs.clear() });
+    return c;
+  }
+
+  function query(q: string, limit: int): var {
+    if (q.length < 2) return [];
+    const ql = q.toLowerCase(), multi = /\s/.test(ql), out = [];
+    for (const c of root.commands()) {
+      const s = Math.max(...[c.title, ...(c.aliases ?? [])].map(f => Fuzzy.score(ql, f.toLowerCase(), true) ?? -1));
+      if (s >= 3000 || (multi && s >= 0)) out.push({ c, s });
+    }
+    out.sort((a, b) => b.s - a.s);
+    return out.slice(0, limit).map(({ c }) => ({
+      id: "cmd:" + c.key, section: "commands", kind: "cmd", icon: "", glyph: "›", image: "",
+      title: c.title, sub: c.sub, preview: { title: c.title, sub: c.sub, text: "" },
+      run: c.run, actions: [{ id: "cmd:" + c.key + ":run", title: "run", run: c.run }],
+    }));
+  }
+}
