@@ -1,0 +1,110 @@
+import QtQuick
+import Quickshell
+import Quickshell.Services.Notifications
+import qs.Theme
+import qs.Services
+import qs.Widgets
+
+// One notification in B style: "vesktop · 21:04" cut into the border, summary in aqua, body, then
+// "[r] reply  [d] dismiss". Clicking the body runs the default action.
+HBox {
+  id: card
+  required property Notification n
+  property int maxLines: 4
+  signal done()
+
+  // [{key, label, action}] — key is the first free letter of the label; "d" is dismiss.
+  readonly property var keyed: {
+    const used = new Set(["d"]);
+    const out = [];
+    for (const a of n?.actions ?? []) {
+      if (a.identifier === "default") continue;
+      const label = a.text || a.identifier;
+      const key = [...label.toLowerCase()].find(c => /[a-z0-9]/.test(c) && !used.has(c)) ?? "";
+      used.add(key);
+      out.push({ key, label: label.toLowerCase(), action: a });
+    }
+    return out;
+  }
+
+  function invoke(key: string): bool {
+    if (key === "d") { n.dismiss(); card.done(); return true; }
+    const k = card.keyed.find(k => k.key === key);
+    if (!k) return false;
+    k.action.invoke();
+    card.done();
+    return true;
+  }
+
+  function activate(): void {
+    const def = (n?.actions ?? []).find(a => a.identifier === "default");
+    if (def) def.invoke();
+    card.done();
+  }
+
+  title: [n?.appName?.toLowerCase(), Notifs.time(n) || "now"].filter(Boolean).join(" · ")
+  accent: Notifs.critical(n) ? Theme.red : Theme.aqua
+
+  Row {
+    width: parent.width
+    spacing: 10
+
+    Image {
+      id: img
+      visible: status === Image.Ready
+      source: Notifs.imageSource(card.n)
+      width: visible ? 40 : 0
+      height: 40
+      sourceSize { width: 80; height: 80 }
+      fillMode: Image.PreserveAspectCrop
+      asynchronous: true
+    }
+
+    Column {
+      width: parent.width - (img.visible ? img.width + 10 : 0)
+      spacing: 6
+
+      Text {
+        width: parent.width
+        textFormat: Text.StyledText
+        wrapMode: Text.Wrap
+        maximumLineCount: card.maxLines
+        elide: Text.ElideRight
+        font { family: Theme.font; pixelSize: Theme.size }
+        renderType: Text.NativeRendering
+        color: Theme.fg
+        linkColor: Theme.aqua
+        text: `<font color="${Theme.aqua}">${card.n?.summary ?? ""}</font>` + (card.n?.body ? " " + card.n.body : "")
+        onLinkActivated: link => Qt.openUrlExternally(link)
+        MouseArea {
+          anchors.fill: parent
+          acceptedButtons: Qt.LeftButton
+          cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: e => {
+            const link = parent.linkAt(e.x, e.y);
+            if (link) Qt.openUrlExternally(link); else card.activate();
+          }
+        }
+      }
+
+      Row {
+        spacing: 14
+        Repeater {
+          model: card.keyed.concat([{ key: "d", label: "dismiss" }])
+          delegate: T {
+            required property var modelData
+            text: `[${modelData.key}] ${modelData.label}`
+            color: hover.containsMouse ? Theme.fg : Theme.dim
+            MouseArea {
+              id: hover
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: card.invoke(parent.modelData.key)
+            }
+          }
+        }
+      }
+    }
+  }
+}

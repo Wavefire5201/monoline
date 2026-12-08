@@ -49,7 +49,9 @@ EOF
   echo "$pid" > "$DEV/nested.pid"
   HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl output create headless HL-TEST >/dev/null
   sleep 0.5
-  HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl dispatch 'hl.dsp.focus({ monitor = "HL-TEST" })' >/dev/null 2>&1 || true
+  # Turn off the nested window's own output so every surface (popups follow focus) lands on HL-TEST.
+  local out; out=$(HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl monitors -j | jq -r '.[] | select(.name != "HL-TEST") | .name')
+  [[ -n $out ]] && HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl dispatch "function() hl.monitor({ output = \"$out\", disabled = true }) end" >/dev/null
   echo "nested: $wl $sig pid $pid"
 }
 
@@ -67,6 +69,8 @@ run() {
   echo $! > "$DEV/qs.pgid"
   local i; for i in $(seq 1 50); do grep -q 'Configuration Loaded' "$DEV/qs.log" 2>/dev/null && break; sleep 0.1; done
   grep -q 'Configuration Loaded' "$DEV/qs.log" || { echo "hairline did not load:" >&2; tail -20 "$DEV/qs.log" >&2; exit 1; }
+  # Popups follow the focused monitor; tests screenshot HL-TEST.
+  hyprctl dispatch 'hl.dsp.focus({ monitor = "HL-TEST" })' >/dev/null 2>&1 || true
 }
 
 case ${1:-} in
@@ -76,6 +80,9 @@ case ${1:-} in
   env) cat "$DEV/nested.env"; echo "HAIRLINE_CONFIG_DIR=$HAIRLINE_CONFIG_DIR"; echo "HAIRLINE_STATE_DIR=$HAIRLINE_STATE_DIR" ;;
   ipc) shift; load_env; timeout 5 qs -p "$ROOT" ipc call "$@" ;;
   log) cat "$DEV/qs.log" ;;
+  dbus) shift  # run a command on the private bus of a `run --dbus` instance
+        qpid=$(pgrep -g "$(cat "$DEV/qs.pgid")" -x qs)
+        DBUS_SESSION_BUS_ADDRESS=$(tr '\0' '\n' < "/proc/$qpid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p') "$@" ;;
   stop) stop_qs
         if nested_alive; then load_env; hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 || true; fi
         rm -f "$DEV/nested.pid" ;;

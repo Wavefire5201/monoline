@@ -7,12 +7,40 @@ import Quickshell.Io
 import qs.Theme
 import qs.Services
 import qs.Bar
+import qs.Notifications
+import qs.Osd
 
 ShellRoot {
   Variants {
     id: bars
     model: Quickshell.screens
-    Bar {}
+    Bar { onOpenHistory: Notifs.historyOpen = !Notifs.historyOpen }
+  }
+
+  Osd { id: osd }
+
+  IpcHandler {
+    target: "osd"
+    function flash(kind: string): void { osd.show(kind === "mic" ? "mic" : "vol"); }
+    // Introspection for tests.
+    function visible(): bool { return osd.visible; }
+    function text(): string { return osd.text; }
+  }
+
+  LazyLoader { id: toastsWin; active: Notifs.enabled; Toasts {} }
+  LazyLoader { id: historyWin; active: Notifs.enabled; History {} }
+
+  IpcHandler {
+    target: "notifications"
+    function toggleHistory(): void { Notifs.historyOpen = !Notifs.historyOpen; }
+    function clear(): void { Notifs.clear(); }
+    function toggleDnd(): void { Notifs.dnd = !Notifs.dnd; }
+    // Introspection for tests.
+    function count(): int { return Notifs.list.length; }
+    function toasts(): string { return JSON.stringify(toastsWin.item?.list() ?? []); }
+    function toastsVisible(): bool { return !!toastsWin.item?.visible; }
+    function invokeToast(key: string): bool { return toastsWin.item?.invoke(key) ?? false; }
+    function historyOpen(): bool { return !!historyWin.item?.visible; }
   }
 
   IpcHandler {
