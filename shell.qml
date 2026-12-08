@@ -110,6 +110,8 @@ ShellRoot {
     function activeFamily(): string { return Theme.font; }
     function setLauncherLook(look: string): void { Settings.setLauncherLook(look); }
     function getLauncherLook(): string { return Settings.launcherLook; }
+    function setBarOpacity(v: string): bool { return Settings.setBarOpacity(parseFloat(v)); }
+    function getBarOpacity(): real { return Settings.barOpacity; }
   }
 
   IpcHandler {

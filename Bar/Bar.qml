@@ -14,7 +14,8 @@ PanelWindow {
 
   anchors { bottom: true; left: true; right: true }
   implicitHeight: Theme.barHeight + 1
-  color: Theme.bg
+  // Slightly see-through; the hairline and the text stay solid. barOpacity in settings.json.
+  color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, Math.max(0.3, Math.min(1, Settings.barOpacity)))
   WlrLayershell.namespace: "hairline-bar"
   WlrLayershell.layer: WlrLayer.Top
 

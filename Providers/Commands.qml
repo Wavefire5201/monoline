@@ -18,6 +18,9 @@ Scope {
     for (const look of ["fzf", "palette"])
       c.push({ key: "look:" + look, title: `look: ${look}`, sub: Settings.launcherLook === look ? "current launcher look" : "switch launcher look",
                run: () => Settings.setLauncherLook(look) });
+    for (const pct of [100, 90, 85, 75, 60])
+      c.push({ key: "opacity:" + pct, title: `bar opacity: ${pct}%`, sub: Math.round(Settings.barOpacity * 100) === pct ? "current" : "set bar opacity",
+               aliases: ["transparency"], run: () => Settings.setBarOpacity(pct / 100) });
     for (const on of [true, false])
       c.push({ key: "coffee:" + on, title: `coffee: ${on ? "on" : "off"}`, sub: `keep the screen awake (now ${Settings.coffee ? "on" : "off"})`,
                aliases: ["caffeine", "idle inhibit"], run: () => Settings.coffee = on });

@@ -25,4 +25,17 @@ sleep 1.6
 
 $D ipc osd flash mic
 [[ $(osd) == true && $($D ipc osd text) == mic* ]] || fail "osd flash mic"
+
+# All four borders are drawn: a fractional box width used to cut the right one off ("vol muted").
+for kind in mic vol; do
+  $D ipc osd flash $kind; sleep 0.15
+  read -r x y w h < <(source .dev/nested.env; export HYPRLAND_INSTANCE_SIGNATURE
+    hyprctl layers -j | jq -r '.["HL-TEST"].levels[][] | select(.namespace == "hairline-osd") | "\(.x - 3000) \(.y) \(.w) \(.h)"' | head -1)
+  $D shot .dev/t5-border.png
+  for px in "$((x + w - 1)) $((y + h / 2))" "$x $((y + h / 2))" "$((x + w / 2)) $((y + h - 1))"; do
+    set -- $px
+    c=$(magick .dev/t5-border.png -format "%[hex:p{$1,$2}]" info:)
+    [[ ${c,,} == a7c080* || ${c,,} == e67e80* ]] || fail "$kind OSD border missing at $1,$2 (#$c, box ${w}x${h})"
+  done
+done
 echo "PASS t5-osd"

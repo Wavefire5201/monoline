@@ -15,6 +15,7 @@ Singleton {
   property alias font: adapter.font
   property alias launcherLook: adapter.launcherLook
   property alias coffee: adapter.coffee
+  property alias barOpacity: adapter.barOpacity
   property alias aiCollector: adapter.aiCollector
   property alias aiOrder: adapter.aiOrder
   property alias aiCodex2Profile: adapter.aiCodex2Profile
@@ -38,6 +39,15 @@ Singleton {
     return true;
   }
 
+  function setBarOpacity(v: real): bool {
+    if (!(v >= 0.3 && v <= 1)) {
+      console.warn(`bar opacity ${v} out of range; use 0.3–1`);
+      return false;
+    }
+    adapter.barOpacity = v;
+    return true;
+  }
+
   // The directory must exist before FileView can write, so the path is set once mkdir finishes.
   Process {
     running: true
@@ -57,6 +67,7 @@ Singleton {
       property string font: "iosevka"
       property string launcherLook: "fzf"
       property bool coffee: false
+      property real barOpacity: 0.85
       property string aiCollector: Quickshell.env("HOME") + "/.config/noctalia/plugins/ai-usage-lite/collector.py"
       property string aiOrder: "claude,codex,codex2,antigravity,opencode"
       property string aiCodex2Profile: "power"

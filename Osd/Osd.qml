@@ -57,8 +57,9 @@ PanelWindow {
 
   Rectangle {
     id: box
-    implicitWidth: row.implicitWidth + 28
-    implicitHeight: row.implicitHeight + 16
+    // Whole pixels: the window rounds a fractional width down and cut off the right border.
+    implicitWidth: Math.ceil(row.implicitWidth) + 28
+    implicitHeight: Math.ceil(row.implicitHeight) + 16
     color: Theme.bg
     border { width: 1; color: (root.kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.red : Theme.green }
 

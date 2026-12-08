@@ -15,6 +15,8 @@ $D ipc wm focus 3; sleep 0.4
 [[ $(nested hyprctl activeworkspace -j | jq .id) == 3 ]] || fail "wm focus 3 did not switch workspace"
 $D ipc wm focus 1; sleep 0.4
 
+# Park the pointer mid-screen: over the bar it would count as ink (and hover segments).
+nested hyprctl dispatch 'hl.dsp.cursor.move({ x = 4280, y = 700 })' >/dev/null
 $D shot .dev/t2.png
 # Bottom bar: 32 px of content under a 1 px hairline at y=1407 on the 1440 px test output.
 line=$(magick .dev/t2.png -format '%[hex:p{1300,1407}]' info:)

@@ -23,12 +23,30 @@ A small Quickshell desktop shell for Hyprland in a terminal-like look: Everfores
     scripts/dev-nested.sh start           # nested Hyprland on workspace 10 (development)
     scripts/dev-nested.sh run [--dbus]    # hairline inside it; --dbus also runs the notification daemon
 
-Settings live in `~/.config/hairline/settings.json` (`HAIRLINE_CONFIG_DIR`), launcher and emoji usage in
+Launcher and emoji usage live in
 `~/.local/state/hairline` (`HAIRLINE_STATE_DIR`), icon rasters, clipboard thumbnails and link cards in
 `~/.cache/hairline` (`HAIRLINE_CACHE_DIR`).
 
 Needs: Quickshell (noctalia-qs 0.0.12 on Qt 6.12), python3, `rsvg-convert`, ImageMagick `magick`,
 `cliphist` + `wl-clipboard`, `qalc`, `curl`, `uv` (AI usage collector), PipeWire, Iosevka Nerd Font.
+
+## Settings
+
+Three ways to change them; all take effect at once, no restart:
+
+- **Launcher, run mode:** type `font geist`, `look palette`, `bar opacity 75`, `coffee on`, `dnd`.
+- **File:** `~/.config/hairline/settings.json` (`HAIRLINE_CONFIG_DIR`). It is watched, so saving applies.
+
+  | Key | Default | Values |
+  |---|---|---|
+  | `font` | `iosevka` | see Fonts below |
+  | `launcherLook` | `fzf` | `fzf`, `palette` |
+  | `barOpacity` | `0.85` | `0.3`–`1` |
+  | `coffee` | `false` | keep the screen awake |
+  | `aiOrder` | `claude,codex,codex2,antigravity,opencode` | AI usage segment order |
+  | `aiInterval` | `120` | AI usage refresh, seconds |
+
+- **IPC:** `qs -p ~/development/hairline ipc call settings setBarOpacity 0.9` (see IPC below).
 
 ## Launcher keys
 
@@ -59,7 +77,7 @@ hairline registers Hyprland global shortcuts, which work without starting a proc
 |---|---|
 | `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `isOpen`, `query`, `results`, `selected`, `mode`, `look`, `actionsOpen`, `previewFits`, `openMs`, `scroll <notches>`, `listY` |
 | `notifications` | `toggleHistory`, `clear`, `toggleDnd`, `dnd`, `count`, `toasts`, `toastsVisible`, `invokeToast <key>`, `historyOpen` |
-| `settings` | `setFont <id>`, `getFont`, `cycleFont`, `listFonts`, `activeFamily`, `setLauncherLook fzf\|palette`, `getLauncherLook` |
+| `settings` | `setFont <id>`, `getFont`, `cycleFont`, `listFonts`, `activeFamily`, `setLauncherLook fzf\|palette`, `getLauncherLook`, `setBarOpacity <0.3–1>`, `getBarOpacity` |
 | `osd` | `flash vol\|mic`, `visible`, `text` |
 | `coffee` | `toggle`, `get` |
 | `privacy` | `mic`, `cam`, `screen` |

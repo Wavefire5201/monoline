@@ -15,6 +15,15 @@ sleep 2; errors
 [[ $(seg media) == false ]] || fail "media visible with no player"
 [[ $(seg tray) == false ]] || fail "tray visible with no items"
 [[ $(seg notif) == true ]] || fail "notif segment hidden although the server runs"
+# A player that has played shows up and stays (dimmed) once paused; one that never played doesn't.
+$D dbus python3 tests/fixtures/fake-mpris.py Paused >/dev/null 2>&1 & fp=$!
+sleep 1.2; [[ $(seg media) == false ]] || { kill $fp; fail "media shown for a player that never played"; }
+kill $fp; wait $fp 2>/dev/null || true
+$D dbus python3 tests/fixtures/fake-mpris.py PlayThenPause >/dev/null 2>&1 & fp=$!
+for _ in $(seq 1 20); do [[ $(seg media) == true ]] && break; sleep 0.1; done
+[[ $(seg media) == true ]] || { kill $fp; fail "media hidden while a player plays"; }
+sleep 1.5; [[ $(seg media) == true ]] || { kill $fp; fail "media hidden after pausing"; }
+kill $fp; wait $fp 2>/dev/null || true
 
 # Real bus: notification server must stay off; privacy follows a capture stream.
 $D run
