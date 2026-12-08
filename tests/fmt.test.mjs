@@ -31,4 +31,16 @@ eq("grid last cell", [g[5].days[6].d, g[5].days[6].off], [10, 1]);
 eq("grid feb 2027 starts monday", [F.monthGrid(2027, 1)[0].days[0].d, F.monthGrid(2027, 1)[0].days[0].off], [1, 0]);
 eq("monthName", F.monthName(2026, 11), "december 2026");
 eq("dayOfYear", F.dayOfYear(new Date(2026, 11, 7)), 341);
+// Copy times: "today 14:32 · 3 min ago" (now and t in local time).
+{
+  const now = new Date(2026, 11, 8, 14, 35, 0).getTime();
+  const at = (d, h, m) => new Date(2026, 11, d, h, m, 0).getTime() / 1000;
+  eq("when just now", F.when(at(8, 14, 35), now), "today 14:35 · just now");
+  eq("when minutes", F.when(at(8, 14, 32), now), "today 14:32 · 3 min ago");
+  eq("when hours", F.when(at(8, 9, 5), now), "today 09:05 · 5 h ago");
+  eq("when yesterday", F.when(at(7, 22, 0), now), "yesterday 22:00 · 16 h ago");
+  eq("when older", F.when(at(1, 8, 0), now), "tue 1 dec 08:00 · 7 d ago");
+}
+
 done("fmt.test");
+

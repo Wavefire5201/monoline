@@ -63,21 +63,31 @@ $D type 'hello from'
 waitfor '[[ $(L results) == *"hello from hairline"* ]]' "run mode did not include the clipboard match"
 $D type -k Escape
 # Deleting an image entry deletes its thumbnail; thumbnails of entries gone from cliphist are pruned.
-thumbs() { fd -e png . "$HAIRLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }
+# Open the actions list and run the one whose title starts with $1.
+pick() {
+  $D type -M ctrl l -m ctrl; sleep 0.3
+  waitfor '[[ $(L actionsOpen) == true ]]' "^l did not open the actions list"
+  local i; for i in 1 2 3 4 5 6; do [[ $(L actionTitle) == "$1"* ]] && break; $D type -k Down; done
+  [[ $(L actionTitle) == "$1"* ]] || fail "no '$1' action: $(L actionTitles | tr '\n' '|')"
+  $D type -k Return
+}
+thumbs() { fd -e png -E '*.full.png' . "$HAIRLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }  # row thumbnails
+fulls() { fd -g '*.full.png' . "$HAIRLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }  # full decodes for the preview
 magick -size 64x64 xc:'#d699b6' png:- | cliphist store
 L open clip
 waitfor '[[ $(thumbs) == 2 ]]' "want 2 thumbnails, have $(thumbs)"
 waitfor '[[ $(L results | head -1) == image* ]]' "newest row should be the new image: $(L results | head -1)"
-$D type -M ctrl k -m ctrl; sleep 0.3; $D type -k Down; $D type -k Return
+pick delete
 waitfor '[[ $(thumbs) == 1 ]]' "deleting the image left its thumbnail ($(thumbs) thumbnails)"
 [[ $(cliphist list | grep -c 'binary data') == 1 ]] || fail "image entry not deleted from cliphist"
 L close
 cliphist list | grep -F 'binary data' | cliphist delete
 L open clip
 waitfor '[[ $(thumbs) == 0 ]]' "thumbnail of an entry gone from cliphist was not pruned"
+[[ $(fulls) == 0 ]] || fail "full-size decodes of deleted images were left behind ($(fulls))"
 L close
 
-# ^k stays open while a background refresh (a thumbnail landing) rebuilds the list underneath; Esc then
+# ^l stays open while a background refresh (a thumbnail landing) rebuilds the list underneath; Esc then
 # closes only the actions list. A slow `magick` on PATH makes the thumbnail land after ^k every time.
 mkdir -p .dev/slowbin
 printf '#!/bin/sh\nsleep 1.5\nexec /usr/bin/magick "$@"\n' > .dev/slowbin/magick; chmod +x .dev/slowbin/magick
@@ -85,14 +95,64 @@ PATH=$PWD/.dev/slowbin:$PATH $D run
 magick -size 320x180 xc:'#a7c080' png:- | cliphist store
 L open clip
 waitfor '[[ $(L results | head -1) == image* ]]' "new image row missing: $(L results | head -1)"
-$D type -M ctrl k -m ctrl
-waitfor '[[ $(L actionsOpen) == true ]]' "^k did not open the actions list"
+$D type -M ctrl l -m ctrl
+waitfor '[[ $(L actionsOpen) == true ]]' "^l did not open the actions list"
 waitfor '[[ $(thumbs) == 1 ]]' "thumbnail never written" 40
 sleep 0.6
-[[ $(L actionsOpen) == true ]] || fail "^k actions closed by a background refresh"
+[[ $(L actionsOpen) == true ]] || fail "^l actions closed by a background refresh"
 $D type -k Escape
 [[ $(L isOpen) == true && $(L actionsOpen) == false ]] || fail "Esc should close the actions list only"
 L close
+
+# Vim keys: ^j/^k move, ^l opens the actions, ^h goes back.
+PATH=$PWD/.dev/slowbin:$PATH $D run >/dev/null
+L open clip
+waitfor '[[ $(L results | wc -l) -ge 3 ]]' "want 3+ clipboard rows"
+$D type -M ctrl j -m ctrl; $D type -M ctrl j -m ctrl
+[[ $(L selected) == 2 ]] || fail "^j^j should select row 2, got $(L selected)"
+$D type -M ctrl k -m ctrl
+[[ $(L selected) == 1 ]] || fail "^k should move up to row 1, got $(L selected)"
+[[ $(L actionsOpen) == false ]] || fail "^k opened the actions list"
+$D type -M ctrl l -m ctrl
+[[ $(L actionsOpen) == true ]] || fail "^l did not open the actions list"
+$D type -M ctrl h -m ctrl
+[[ $(L actionsOpen) == false && $(L isOpen) == true ]] || fail "^h should close only the actions list"
+L close
+
+# Super+V toggles: the second press closes; a press in another mode switches to the clipboard.
+nested() { (set -a; source .dev/nested.env; "$@"); }
+global() { nested hyprctl dispatch "hl.dsp.global(\"hairline:$1\")" >/dev/null; }
+global clipboard; waitfor '[[ $(L isOpen) == true && $(L mode) == clip ]]' "Super+V did not open the clipboard"
+global clipboard; waitfor '[[ $(L isOpen) == false ]]' "a second Super+V did not close it"
+L open ""; global clipboard; waitfor '[[ $(L mode) == clip && $(L isOpen) == true ]]' "Super+V from run mode did not switch to the clipboard"
+L close
+
+# Copy metadata (scripts/clip-store, the wl-paste --watch hook): when, from which app, and counts.
+nested setsid kitty --class t7src -e sleep 30 >/dev/null 2>&1 &
+waitfor '[[ $(nested hyprctl activewindow -j | jq -r .class) == t7src ]]' "source window did not get focus"
+printf 'meta probe\nsecond line here' | nested env CLIPBOARD_STATE=data scripts/clip-store
+L open clip
+waitfor '[[ $(L results | head -1) == "meta probe"* ]]' "hooked entry not on top: $(L results | head -1)"
+rows=$(L previewRows)
+for want in '"source","t7src"' '"lines",2' '"words",5' '"chars",27'; do
+  [[ $rows == *"[$want]"* ]] || fail "preview rows lack [$want]: $rows"
+done
+[[ $rows == *'"copied","'* ]] || fail "preview rows lack the copy time: $rows"
+# Multi-line text previews with its line breaks (cliphist's list collapses them).
+waitfor '[[ $(L previewText) == $'"'"'meta probe\nsecond line here'"'"' ]]' "preview text is '$(L previewText)'"
+L close
+kpid=$(nested hyprctl clients -j | jq -r '.[] | select(.class == "t7src") | .pid'); [[ -n $kpid ]] && kill "$kpid"
+
+# Images: a full-size preview (not the 480 px row thumbnail) and an "edit" action that opens satty.
+magick -size 1200x600 xc:'#7fbbb3' png:- | cliphist store
+L open clip
+waitfor '[[ $(L results | head -1) == image* ]]' "new image not on top"
+waitfor '[[ $(L previewImage) == *full.png ]]' "image preview is not the full image: $(L previewImage)"
+[[ $(magick identify -format %w "$(L previewImage | sed 's|^file://||')") == 1200 ]] || fail "full preview is not 1200 px wide"
+[[ $(L actionTitles) == *edit* ]] || fail "image actions lack edit: $(L actionTitles)"
+pick edit
+waitfor '[[ -n $(nested hyprctl clients -j | jq -r ".[] | select(.class | test(\"satty\")) | .pid") ]]' "edit did not open satty" 40
+spid=$(nested hyprctl clients -j | jq -r '.[] | select(.class | test("satty")) | .pid'); kill "$spid"
 
 errors
 echo "PASS t7-clipboard"

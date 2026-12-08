@@ -19,25 +19,34 @@ Scope {
   function reindex(): void {
     root.index = DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => ({
       e,
-      hay: [e.name, e.genericName, (e.keywords ?? []).join(" "), e.comment, e.id].map(f => (f ?? "").toLowerCase()),
+      hay: [e.name, e.genericName, (e.keywords ?? []).join(" "), e.comment, e.id].map(f => Fuzzy.prep(f)),
       item: null,
     }));
     root.total = root.index.length;
+    root.gen++;
     Icons.request(root.index.map(x => x.e.icon));
   }
 
   // New icon paths arrived: rebuild items on next query.
   function dropItems(): void { for (const x of root.index ?? []) x.item = null; }
 
+  // Entries that missed "fir" can't match "fire": rescore only the hits of the longest searched prefix.
+  readonly property var narrow: Fuzzy.narrow()
+  property int gen: 0
   function query(q: string): var {
     if (!root.loaded) root.load();
     if (!root.index) root.reindex();
-    const scored = [];
-    for (const x of root.index) {
-      const s = Fuzzy.best(q, x.hay, true);
-      if (s !== null) scored.push({ x, s, u: root.usage[x.e.id]?.count ?? 0 });
+    const ql = q.toLowerCase(), qm = Fuzzy.qmask(ql);
+    const pool = Fuzzy.pool(root.narrow, ql, root.index, root.gen);
+    const scored = [], hits = [];
+    for (const x of pool) {
+      const s = Fuzzy.bestP(ql, x.hay, qm);
+      if (s === null) continue;
+      hits.push(x);
+      scored.push({ x, s, u: root.usage[x.e.id]?.count ?? 0 });
     }
-    scored.sort((a, b) => b.s - a.s || b.u - a.u || a.x.hay[0].localeCompare(b.x.hay[0]));
+    Fuzzy.keep(root.narrow, ql, hits);
+    scored.sort((a, b) => b.s - a.s || b.u - a.u || a.x.hay[0].t.localeCompare(b.x.hay[0].t));
     return scored.slice(0, root.limit).map(({ x }) => x.item ?? (x.item = root.item(x.e)));
   }
 

@@ -4,7 +4,7 @@ import qs.Theme
 import qs.Widgets
 
 // Look "palette" (A's structure in B's skin): large prompt with a mode chip, sectioned rows with
-// subtitles, image/link rows taller, and a footer naming the selection with "open ↵ │ actions ^k".
+// subtitles, image/link rows taller, and a footer naming the selection with "open ↵ │ actions ^l".
 HBox {
   id: root
   required property var model
@@ -130,6 +130,7 @@ HBox {
               visible: !row.tall
               size: Theme.px(22)
               icon: row.modelData.icon ?? ""
+              plate: row.modelData.kind === "link"
               glyph: row.modelData.glyph ?? (root.model.actionsOpen ? "›" : "")
             }
             Column {
@@ -185,7 +186,7 @@ HBox {
         x: Theme.px(16)
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(8)
-        ItemIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.model.current?.icon ?? ""; glyph: root.model.current?.glyph ?? "" }
+        ItemIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.model.current?.icon ?? ""; glyph: root.model.current?.glyph ?? ""; plate: root.model.current?.kind === "link" }
         T { text: root.model.current?.title ?? ""; color: Theme.fg; width: Math.min(implicitWidth, 320); elide: Text.ElideRight }
       }
       Row {
@@ -195,7 +196,7 @@ HBox {
         Chip { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
         Rectangle { width: 1; height: Theme.px(16); color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
         T { anchors.verticalCenter: parent.verticalCenter; text: "actions"; color: Theme.dim; font.pixelSize: Theme.small }
-        Chip { anchors.verticalCenter: parent.verticalCenter; text: "^k" }
+        Chip { anchors.verticalCenter: parent.verticalCenter; text: "^l" }
       }
     }
   }

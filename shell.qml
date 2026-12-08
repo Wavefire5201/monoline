@@ -49,8 +49,8 @@ ShellRoot {
   // Keybinds without a process spawn (~20 ms each): Hyprland sends these straight here.
   //   hl.bind("SUPER + space", hl.dsp.global("hairline:launcher"))   and clipboard, emoji, history
   GlobalShortcut { appid: "hairline"; name: "launcher"; description: "Toggle the launcher"; onPressed: launcherIpc.toggle() }
-  GlobalShortcut { appid: "hairline"; name: "clipboard"; description: "Clipboard history"; onPressed: launcherIpc.open("clip") }
-  GlobalShortcut { appid: "hairline"; name: "emoji"; description: "Emoji picker"; onPressed: launcherIpc.open("emoji") }
+  GlobalShortcut { appid: "hairline"; name: "clipboard"; description: "Clipboard history"; onPressed: launcherIpc.toggleMode("clip") }
+  GlobalShortcut { appid: "hairline"; name: "emoji"; description: "Emoji picker"; onPressed: launcherIpc.toggleMode("emoji") }
   GlobalShortcut { appid: "hairline"; name: "history"; description: "Notification history"; onPressed: Notifs.historyOpen = !Notifs.historyOpen }
 
   IpcHandler {
@@ -63,6 +63,10 @@ ShellRoot {
       if (launcherWin.shown) launcherWin.item.model.mode = mode; else launcherWin.show(mode);
     }
     function close(): void { launcherWin.shown = false; }
+    // A mode's own key: closes the launcher if it is open in that mode, else opens (or switches to) it.
+    function toggleMode(mode: string): void {
+      if (launcherWin.shown && launcherWin.item?.model.mode === mode) launcherWin.shown = false; else open(mode);
+    }
     // Introspection for tests.
     function isOpen(): bool { return launcherWin.shown && !!launcherWin.item?.visible; }
     function query(): string { return launcherWin.item?.model.query ?? ""; }
@@ -72,6 +76,14 @@ ShellRoot {
     function listY(): int { return launcherWin.item?.listY() ?? -1; }
     function actionsOpen(): bool { return launcherWin.item?.model.actionsOpen ?? false; }
     function previewFits(): bool { return launcherWin.item?.previewFits() ?? true; }
+    function perf(): string { return JSON.stringify(launcherWin.item?.model.perfLog ?? []); }
+    function perfReset(): void { if (launcherWin.item) launcherWin.item.model.perfLog = []; }
+    function previewRows(): string { return JSON.stringify(launcherWin.item?.model.current?.preview?.rows ?? []); }
+    function previewText(): string { return launcherWin.item?.model.current?.preview?.text ?? ""; }
+    function previewImage(): string { return launcherWin.item?.model.current?.preview?.image ?? ""; }
+    function actionTitles(): string { return (launcherWin.item?.model.current?.actions ?? []).map(a => a.title).join("\n"); }
+    function actionTitle(): string { const m = launcherWin.item?.model; return m?.actions[m.actionSelected]?.title ?? ""; }
+    function actionSelectedIndex(): int { return launcherWin.item?.model.actionSelected ?? -1; }
     function mode(): string { return launcherWin.item?.model.mode ?? ""; }
     function look(): string { return launcherWin.item?.look ?? ""; }
   }

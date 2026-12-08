@@ -11,7 +11,9 @@ A small Quickshell desktop shell for Hyprland in a terminal-like look: Everfores
 - **Notifications:** daemon, toasts with keyed actions, history (`c` clear, `n` do not disturb).
 - **OSD:** volume and mic, on any change of the default sink or source.
 - **Launcher:** two looks (`fzf`, `palette`).
-  - Modes: run, apps, clipboard (link cards and image thumbnails), emoji.
+  - Modes: run, apps, clipboard, emoji.
+  - Clipboard preview: link cards with the page's banner, full-size images (`^l` → edit in satty),
+    text with its line breaks, and details: source app, when copied, chars / words / lines.
   - Run mode also does maths, units, dates, world clocks, crypto and stocks, plus shell commands
     (`font geist`, `look palette`, `coffee on`, `dnd`, `media next`).
   - `:name` in run mode picks an emoji.
@@ -53,10 +55,10 @@ Three ways to change them; all take effect at once, no restart:
 | Key | Does |
 |---|---|
 | type | filter |
-| `↑` `↓`, `^n` `^p`, `^j` | move |
+| `↑` `↓`, `^j` `^k`, `^n` `^p` | move |
 | `PgUp` `PgDn` | move by 8 |
 | `↵` | open / copy / run |
-| `^k` | actions for the selection |
+| `^l` | actions for the selection (`^h` or `Esc` back) |
 | `Tab` / `Shift+Tab` | next / previous mode (run → apps → clipboard → emoji) |
 | `Esc` | close (or close the actions list) |
 
@@ -75,7 +77,7 @@ hairline registers Hyprland global shortcuts, which work without starting a proc
 
 | Target | Functions |
 |---|---|
-| `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `isOpen`, `query`, `results`, `selected`, `mode`, `look`, `actionsOpen`, `previewFits`, `openMs`, `scroll <notches>`, `listY` |
+| `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `isOpen`, `query`, `results`, `selected`, `mode`, `look`, `actionsOpen`, `previewFits`, `openMs`, `scroll <notches>`, `listY`, `toggleMode <mode>`, `previewRows`, `previewText`, `previewImage`, `actionTitles`, `actionTitle` |
 | `notifications` | `toggleHistory`, `clear`, `toggleDnd`, `dnd`, `count`, `toasts`, `toastsVisible`, `invokeToast <key>`, `historyOpen` |
 | `settings` | `setFont <id>`, `getFont`, `cycleFont`, `listFonts`, `activeFamily`, `setLauncherLook fzf\|palette`, `getLauncherLook`, `setBarOpacity <0.3–1>`, `getBarOpacity` |
 | `osd` | `flash vol\|mic`, `visible`, `text` |
@@ -124,8 +126,9 @@ Nothing on the live desktop changes until this is done by hand. noctalia stays i
 2. In `dot_config/hypr/hyprland.lua.tmpl` (chezmoi), replace `hl.exec_cmd("qs -c noctalia-shell")` with
    `hl.exec_cmd("qs -c hairline")`. hairline reads cliphist but does not record the clipboard (noctalia's
    watchers did), so start the watchers in the same block:
-   `hl.exec_cmd("wl-paste --type text --watch cliphist store")` and
-   `hl.exec_cmd("wl-paste --type image --watch cliphist store")`.
+   `hl.exec_cmd("wl-paste --type text --watch ~/development/hairline/scripts/clip-store")` and
+   `hl.exec_cmd("wl-paste --type image --watch ~/development/hairline/scripts/clip-store")`.
+   `clip-store` runs `cliphist store` and also records when and from which app each copy came.
 3. In `dot_config/hypr/keybinds.lua`:
 
    ```lua

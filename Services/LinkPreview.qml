@@ -104,7 +104,9 @@ Singleton {
       property string path
       property string field
       property int maxBytes
-      command: ["python3", "-I", root.fetcher, "image", src, path, String(maxBytes)]
+      // Qt can't tell an SVG by its content alone (the cache name ends in .img): rasterize those.
+      command: ["sh", "-c", 'python3 -I "$1" image "$2" "$3" "$4" >/dev/null || exit 1; if head -c 1024 "$3" | grep -qi "<svg"; then rsvg-convert -w 128 -h 128 -a -o "$3.png" "$3" && mv "$3.png" "$3"; fi',
+                "sh", root.fetcher, src, path, String(maxBytes)]
       onExited: code => {
         const meta = root.entries[imf.url];
         if (code === 0 && meta) {

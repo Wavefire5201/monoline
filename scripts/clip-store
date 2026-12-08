@@ -1,0 +1,33 @@
+#!/bin/sh
+# wl-paste --watch hook: store the clipboard in cliphist like `cliphist store`, then note when it was
+# copied, from which app (the focused window's class; never its title, which can hold secrets) and,
+# for text, its size. hairline's clipboard preview shows these.
+#   wl-paste --type text  --watch ~/development/hairline/scripts/clip-store
+#   wl-paste --type image --watch ~/development/hairline/scripts/clip-store
+# One line per copy in $HAIRLINE_STATE_DIR/clip-meta.tsv: id, epoch, class, chars, words, lines.
+# Sensitive (password manager) and clear events go to cliphist as they are and leave no line.
+state=${HAIRLINE_STATE_DIR:-$HOME/.local/state/hairline}
+[ "${CLIPBOARD_STATE:-data}" = data ] || exec cliphist store
+
+tmp=$(mktemp) || exit 1
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp"
+cliphist store < "$tmp" || exit
+id=$(cliphist list | head -n 1 | cut -f 1)
+[ -n "$id" ] || exit 0
+
+class=$(hyprctl activewindow -j 2>/dev/null | jq -r '.class // empty' 2>/dev/null | tr -d '\t\n')
+chars=- words=- lines=-
+# Text only (grep -I treats a file with NUL bytes as binary): chars, words, lines like Raycast.
+if grep -Iq . "$tmp" 2>/dev/null; then
+  set -- $(wc -m -w -l < "$tmp")  # wc prints lines words chars
+  lines=$1 words=$2 chars=$3
+  [ -n "$(tail -c 1 "$tmp")" ] && lines=$((lines + 1))  # a last line without a newline still counts
+fi
+
+mkdir -p "$state"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$(date +%s)" "${class:--}" "$chars" "$words" "$lines" >> "$state/clip-meta.tsv"
+# Keep the file small: the newest 2000 copies.
+if [ "$(wc -l < "$state/clip-meta.tsv")" -gt 2500 ]; then
+  tail -n 2000 "$state/clip-meta.tsv" > "$state/clip-meta.tsv.new" && mv "$state/clip-meta.tsv.new" "$state/clip-meta.tsv"
+fi

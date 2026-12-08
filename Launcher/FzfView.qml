@@ -93,6 +93,7 @@ HBox {
               x: Theme.px(14)
               anchors.verticalCenter: parent.verticalCenter
               icon: row.modelData.icon ?? ""
+              plate: row.modelData.kind === "link"
               glyph: row.modelData.glyph ?? (root.model.actionsOpen ? "›" : "")
             }
             T {
@@ -134,7 +135,7 @@ HBox {
           x: Theme.px(14)
           anchors.verticalCenter: parent.verticalCenter
           Repeater {
-            model: [["↵", "open"], ["^k", "actions"], ["tab", "mode"], ["esc", root.model.actionsOpen ? "back" : "close"]]
+            model: [["↵", "open"], ["^l", "actions"], ["tab", "mode"], ["esc", root.model.actionsOpen ? "back" : "close"]]
             delegate: Row {
               required property var modelData
               T { text: modelData[0]; color: Theme.green; font.pixelSize: Theme.small }

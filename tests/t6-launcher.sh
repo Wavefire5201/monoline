@@ -96,6 +96,20 @@ y0=$(L listY); L scroll 1; sleep 0.04; ymid=$(L listY); sleep 0.4; y1=$(L listY)
 $D type -k Escape
 waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
 
+# Typing stays fast: each keystroke's search (all providers, with the real clipboard history) took ~100 ms
+# before haystacks were prepared once and searches narrowed; now ~5 ms. Budget generously for load.
+L toggle
+waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
+sleep 0.8; L perfReset
+for c in f i r e f o x; do $D type $c; sleep 0.07; done
+for _ in 1 2 3 4 5 6 7; do $D type -k BackSpace; sleep 0.07; done
+sleep 0.3
+read -r med max < <(L perf | jq -r '[.[] | select(.k=="search") | .ms] | sort | "\(.[length/2|floor]) \(max)"')
+echo "search per keystroke: median $med ms, max $max ms"
+(( med <= 15 && max <= 50 )) || fail "launcher search too slow: median $med ms, max $max ms (want <= 15 / 50)"
+$D type -k Escape
+waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
+
 # Arrow keys move the selection; Tab cycles modes.
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"

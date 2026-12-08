@@ -45,19 +45,24 @@ start_hairline() {
 }
 # --allow-duplicate: a nested test instance of the same config would otherwise block the live one.
 hairline() { live_qs -p "$ROOT" --allow-duplicate; live_qs -p "$ROOT"; }
-watchers() { pgrep -f 'wl-paste --type (text|image) --watch cliphist stor[e]' || true; }
+# Clipboard watchers, plain (`cliphist store`, noctalia's) or through scripts/clip-store (copy metadata).
+watchers() { pgrep -f 'wl-paste --type (text|image) --watc[h]' || true; }
+hooked() { pgrep -f 'wl-paste --type (text|image) --watch .*clip-stor[e]' || true; }
+ensure_watchers() {
+  [[ $(hooked | wc -l) -ge 2 ]] && return 0
+  stop_pids $(watchers)
+  hl_exec "wl-paste --type text --watch $ROOT/scripts/clip-store"
+  hl_exec "wl-paste --type image --watch $ROOT/scripts/clip-store"
+  sleep 0.3; watchers > "$STATE/watchers.pids"
+}
 
 case ${1:-} in
   on)
-    [[ -z $(hairline) ]] || { bind_ours; echo "hairline already running (binds checked)"; exit 0; }
+    [[ -z $(hairline) ]] || { bind_ours; ensure_watchers; echo "hairline already running (binds and watchers checked)"; exit 0; }
     stop_pids $(live_qs -c noctalia-shell)
     sleep 0.5
     # noctalia ran the cliphist watchers as its children; hairline doesn't, so run them here.
-    if [[ -z $(watchers) ]]; then
-      hl_exec "wl-paste --type text --watch cliphist store"
-      hl_exec "wl-paste --type image --watch cliphist store"
-      sleep 0.3; watchers > "$STATE/watchers.pids"
-    fi
+    ensure_watchers
     start_hairline
     echo "hairline on (pid $(hairline)). Back to noctalia: scripts/try.sh off"
     ;;
@@ -65,6 +70,7 @@ case ${1:-} in
     [[ -n $(hairline) ]] || { echo "hairline is not running; use: scripts/try.sh on"; exit 1; }
     stop_pids $(hairline)
     start_hairline
+    ensure_watchers
     echo "hairline restarted (pid $(hairline))"
     ;;
   off)

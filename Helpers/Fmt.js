@@ -65,3 +65,17 @@ function monthGrid(y, m) {
   }
   return rows;
 }
+
+// epoch seconds -> "today 14:32 · 3 min ago", "yesterday 22:00 · 16 h ago", "tue 1 dec 08:00 · 7 d ago"
+function when(epoch, nowMs) {
+  const d = new Date(epoch * 1000), now = new Date(nowMs);
+  const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const day0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day0(now) - day0(d)) / 86400000);
+  const label = days === 0 ? "today" : days === 1 ? "yesterday"
+      : `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+  const s = Math.max(0, Math.round(nowMs / 1000 - epoch));
+  const ago = s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago`
+      : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`;
+  return `${label} ${hm} · ${ago}`;
+}

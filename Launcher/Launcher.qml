@@ -16,6 +16,7 @@ PanelWindow {
   signal dismissed()
   signal firstFrame()
   property bool framed: true
+  property real keyAt: 0
   function show(mode: string): void {
     framed = false;
     model.begin(mode);
@@ -38,6 +39,7 @@ PanelWindow {
   Connections {
     target: root.contentItem.Window.window
     function onFrameSwapped() {
+      if (root.keyAt) { root.model.perfLog.push({ k: "frame", ms: Date.now() - root.keyAt }); root.keyAt = 0; }
       if (!root.framed) { root.framed = true; root.firstFrame(); }
       if (root.step === 1) { root.kb = WlrKeyboardFocus.Exclusive; root.step = 2; root.nudge = !root.nudge; }
       else if (root.step === 2) root.step = 3;
@@ -64,16 +66,19 @@ PanelWindow {
   function activate(): void { if (model.activate()) root.close(); }
 
   function handleKey(e): void {
+    root.keyAt = Date.now();
     const ctrl = e.modifiers & Qt.ControlModifier;
     if (e.key === Qt.Key_Escape) { if (model.actionsOpen) model.actionsOpen = false; else root.close(); }
     else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.activate();
+    // Vim-ish: ^j/^k move, ^l opens the actions, ^h goes back (emacs ^n/^p move too).
     else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_N || e.key === Qt.Key_J))) model.move(1);
-    else if (e.key === Qt.Key_Up || (ctrl && e.key === Qt.Key_P)) model.move(-1);
+    else if (e.key === Qt.Key_Up || (ctrl && (e.key === Qt.Key_P || e.key === Qt.Key_K))) model.move(-1);
     else if (e.key === Qt.Key_PageDown) model.move(8);
     else if (e.key === Qt.Key_PageUp) model.move(-8);
     else if (e.key === Qt.Key_Tab) model.cycleMode(1);
     else if (e.key === Qt.Key_Backtab) model.cycleMode(-1);
-    else if (ctrl && e.key === Qt.Key_K) model.toggleActions();
+    else if (ctrl && e.key === Qt.Key_L) { if (!model.actionsOpen) model.toggleActions(); }
+    else if (ctrl && e.key === Qt.Key_H) { if (model.actionsOpen) model.actionsOpen = false; }
     else return;
     e.accepted = true;
   }

@@ -3,7 +3,7 @@ import Quickshell
 import qs.Providers
 import qs.Services
 
-// Launcher state shared by both looks: query, mode, results, selection and the ^k actions list.
+// Launcher state shared by both looks: query, mode, results, selection and the ^l actions list.
 // Item shape: {id, section, title, sub, kind, icon, glyph, image, preview, run(), actions: [{title, run()}]}
 Scope {
   id: model
@@ -29,9 +29,12 @@ Scope {
   property var items: []
 
   // keep: a background refresh (link cards, thumbnails, icons landing) leaves a selection you moved (or
-  // opened ^k on) on the same item; an untouched one stays on the top row, so an entry arriving there
+  // opened ^l on) on the same item; an untouched one stays on the top row, so an entry arriving there
   // is selected. A new query or mode starts at the top.
+  // Last 200 refreshes and keystroke-to-frame latencies, for `ipc call launcher perf`.
+  property var perfLog: []
   function refresh(keep: bool): void {
+    const t0 = Date.now();
     const q = model.query.trim();
     const keepId = keep && (model.selected > 0 || model.actionsOpen) ? model.current?.id : undefined;
     let next;
@@ -49,8 +52,10 @@ Scope {
     const i = keepId ? next.findIndex(x => x.id === keepId) : -1;
     model.items = next;
     model.selected = Math.max(0, i);
-    // The ^k list stays open only while its item survives a background refresh.
+    // The ^l list stays open only while its item survives a background refresh.
     if (i < 0) model.actionsOpen = false;
+    model.wantDetail();
+    if (!keep) { perfLog.push({ k: "search", mode: model.mode, n: q.length, ms: Date.now() - t0 }); if (perfLog.length > 400) perfLog.splice(0, 200); }
   }
   readonly property int total: mode === "clip" ? clip.entries.length : mode === "emoji" ? (emoji.list?.length ?? 0) : apps.total
   readonly property var current: items[selected] ?? null
@@ -68,6 +73,10 @@ Scope {
     target: Icons
     function onRevisionChanged() { apps.dropItems(); model.refresh(true); }
   }
+
+  // The selected clipboard entry is decoded in full for the preview (no-op once done).
+  function wantDetail(): void { if (current?.clipId) clip.detail(current.clipId); }
+  onSelectedChanged: wantDetail()
 
   function move(d: int): void {
     if (actionsOpen) actionSelected = Math.max(0, Math.min(actions.length - 1, actionSelected + d));
