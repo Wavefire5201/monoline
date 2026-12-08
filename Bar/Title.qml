@@ -8,12 +8,14 @@ Row {
   id: root
   property real maxWidth: 600
   readonly property string titleText: Wm.title
+  readonly property real textWidth: label.implicitWidth
   spacing: 8
   height: Theme.barHeight
   visible: Wm.title !== ""
 
   T { id: app; text: Wm.appId; color: Theme.dim; height: parent.height }
   T {
+    id: label
     text: Wm.title
     height: parent.height
     width: Math.min(implicitWidth, Math.max(0, root.maxWidth - app.implicitWidth - root.spacing))

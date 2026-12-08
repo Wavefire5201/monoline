@@ -4,6 +4,7 @@ import Quickshell.Services.Notifications
 import qs.Theme
 import qs.Services
 import qs.Widgets
+import "../Helpers/Markup.js" as Markup
 
 // One notification in B style: "vesktop · 21:04" cut into the border, summary in aqua, body, then
 // "[r] reply  [d] dismiss". Clicking the body runs the default action.
@@ -74,7 +75,8 @@ HBox {
         renderType: Text.NativeRendering
         color: Theme.fg
         linkColor: Theme.aqua
-        text: `<font color="${Theme.aqua}">${card.n?.summary ?? ""}</font>` + (card.n?.body ? " " + card.n.body : "")
+        // Summary is plain text; the body keeps b/i/u/br and http(s) links only (see Helpers/Markup.js).
+        text: `<font color="${Theme.aqua}">${Markup.escape(card.n?.summary)}</font>` + (card.n?.body ? " " + Markup.body(card.n.body) : "")
         onLinkActivated: link => Qt.openUrlExternally(link)
         MouseArea {
           anchors.fill: parent

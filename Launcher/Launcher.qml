@@ -12,6 +12,7 @@ PanelWindow {
   property alias model: model
   readonly property string look: Settings.launcherLook === "palette" ? "palette" : "fzf"
   signal dismissed()
+  function previewFits(): bool { return view.item?.preview?.fits() ?? true; }
 
   screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
   anchors.top: true

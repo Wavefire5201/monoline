@@ -91,7 +91,7 @@ Scope {
   }
 
   function remove(x): void {
-    Quickshell.execDetached(["sh", "-c", 'printf "%s\\t%s\\n" "$1" "$2" | cliphist delete', "sh", x.id, x.raw]);
+    Quickshell.execDetached(["sh", "-c", 'printf "%s\\t%s\\n" "$1" "$2" | cliphist delete; rm -f "$3"', "sh", x.id, x.raw, `${root.thumbDir}/${x.id}.png`]);
     root.entries = root.entries.filter(e => e.id !== x.id);
     root.changed();
   }
@@ -114,9 +114,17 @@ Scope {
         // Cards for the newest links only; older ones are fetched when a search shows them.
         out.filter(x => x.url).slice(0, root.prefetch).forEach(x => root.preview(x));
         root.makeThumbs(out.filter(x => x.image).slice(0, 40).map(x => x.id));
+        root.prune(out.filter(x => x.image).map(x => x.id));
         root.changed();
       }
     }
+  }
+
+  // Thumbnails of entries no longer in cliphist (deleted, wiped) go too: they may be private screenshots.
+  function prune(keep: var): void {
+    Quickshell.execDetached(["sh", "-c",
+      'd=$1; shift; [ -d "$d" ] || exit 0; for f in "$d"/*.png; do [ -e "$f" ] || continue; id=${f##*/}; id=${id%.png}; case " $* " in *" $id "*) ;; *) rm -f "$f";; esac; done',
+      "sh", root.thumbDir].concat(keep));
   }
 
   // Thumbnails for image entries we haven't seen, 480 px wide at most.

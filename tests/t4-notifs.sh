@@ -37,6 +37,26 @@ sleep 2
 n invokeToast d >/dev/null
 [[ $(n count) == 1 ]] || fail "[d] did not dismiss the critical notification"
 
+# Replacement (notify-send -r): an expired toast comes back with the new text; one still showing
+# restarts its timer.
+id=$($D dbus notify-send -p -t 1000 prog "step 1")
+waitfor '[[ $(toasts) == *prog* ]]' "prog toast never showed"
+sleep 2
+[[ $(toasts) != *prog* ]] || fail "prog toast did not time out"
+$D dbus notify-send -r "$id" -t 1500 prog2 "step 2"
+waitfor '[[ $(toasts) == *prog2* ]]' "replaced notification did not show again: $(toasts)"
+sleep 1
+$D dbus notify-send -r "$id" -t 1500 prog3 "step 3"
+sleep 1
+[[ $(toasts) == *prog3* ]] || fail "replacing a visible toast did not restart its timer: $(toasts)"
+[[ $(toasts) != *prog2*prog3* && $(toasts) != *prog3*prog3* ]] || fail "replacement duplicated the toast: $(toasts)"
+sleep 1.5
+[[ $(toasts) != *prog* ]] || fail "replaced toast never timed out"
+[[ $(n count) == 2 ]] || fail "history count $(n count) after replacements, want 2 (one entry per id)"
+$D dbus gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+  --method org.freedesktop.Notifications.CloseNotification "$id" >/dev/null
+waitfor '[[ $(n count) == 1 ]]' "CloseNotification left count $(n count), want 1"
+
 # DND: no toast, still recorded.
 n toggleDnd
 $D dbus notify-send quiet "shh"

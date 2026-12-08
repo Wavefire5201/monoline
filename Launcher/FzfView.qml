@@ -10,6 +10,7 @@ HBox {
   required property var model
   required property var launcher
   readonly property alias input: input
+  readonly property alias preview: previewPane
 
   implicitWidth: 920
   implicitHeight: 440
@@ -138,6 +139,7 @@ HBox {
     Rectangle { width: 1; height: parent.height; color: Theme.line }
 
     Preview {
+      id: previewPane
       width: parent.width - left.width - 1
       height: parent.height
       item: root.model.current

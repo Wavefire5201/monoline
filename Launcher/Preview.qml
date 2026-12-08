@@ -8,6 +8,10 @@ Item {
   id: root
   property var item: null
   readonly property var p: item?.preview ?? {}
+  // Test hook: the header stays inside the pane (long URLs, page titles, qalc answers).
+  function fits(): bool {
+    return Math.max(head.mapToItem(root, head.paintedWidth, 0).x, sub.mapToItem(root, sub.paintedWidth, 0).x) <= root.width - 16;
+  }
 
   Column {
     anchors { fill: parent; margins: 16 }
@@ -24,8 +28,9 @@ Item {
       }
       Column {
         anchors.verticalCenter: parent.verticalCenter
-        T { text: root.p.title ?? root.item?.title ?? ""; font.pixelSize: Theme.size + 2 }
-        T { text: root.p.sub ?? ""; color: Theme.dim; visible: text !== "" }
+        width: root.width - 32 - 40 - 12  // pane margins, icon, spacing
+        T { id: head; width: parent.width; elide: Text.ElideRight; text: root.p.title ?? root.item?.title ?? ""; font.pixelSize: Theme.size + 2 }
+        T { id: sub; width: parent.width; elide: Text.ElideMiddle; text: root.p.sub ?? ""; color: Theme.dim; visible: text !== "" }
       }
     }
 
@@ -54,6 +59,7 @@ Item {
       visible: !!root.p.text
       width: root.width - 32
       text: root.p.text ?? ""
+      textFormat: Text.PlainText
       wrapMode: Text.WrapAnywhere
       maximumLineCount: 12
       elide: Text.ElideRight

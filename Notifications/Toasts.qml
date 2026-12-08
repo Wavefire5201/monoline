@@ -23,6 +23,7 @@ PanelWindow {
 
   ListModel { id: shown }
 
+  property var hooked: ({})  // notification id -> closed already connected
   function remove(n): void {
     for (let i = 0; i < shown.count; i++)
       if (shown.get(i).n === n) { shown.remove(i); return; }
@@ -39,8 +40,13 @@ PanelWindow {
     target: Notifs
     function onArrived(n) {
       if (Notifs.dnd && !Notifs.critical(n)) return;
+      // A replaced notification arrives again: back on top with a fresh timer, not a second toast.
+      root.remove(n);
       shown.insert(0, { n });
-      n.closed.connect(() => root.remove(n));
+      if (!root.hooked[n.id]) {
+        root.hooked[n.id] = true;
+        n.closed.connect(() => { root.remove(n); delete root.hooked[n.id]; });
+      }
     }
   }
 

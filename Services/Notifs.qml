@@ -63,4 +63,28 @@ Singleton {
       }
     }
   }
+
+  // A replacement (replaces_id, notify-send -r) updates the existing object in place and emits no new
+  // `notification`, so watch each one: new text counts as a new arrival (toast again, unread, time).
+  Instantiator {
+    model: server.item?.trackedNotifications ?? null
+    delegate: Scope {
+      id: watch
+      required property Notification modelData
+      Connections {
+        target: watch.modelData
+        function onSummaryChanged() { again.restart(); }
+        function onBodyChanged() { again.restart(); }
+      }
+      Timer {  // summary and body change together: one arrival
+        id: again
+        interval: 0
+        onTriggered: {
+          root.arrivedAt[watch.modelData.id] = new Date();
+          root.unread++;
+          root.arrived(watch.modelData);
+        }
+      }
+    }
+  }
 }

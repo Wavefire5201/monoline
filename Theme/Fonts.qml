@@ -8,7 +8,7 @@ import qs.Services
 Singleton {
   id: root
 
-  readonly property string dir: Qt.resolvedUrl("../assets/fonts/")
+  readonly property string dir: Quickshell.env("HAIRLINE_FONT_DIR") ? "file://" + Quickshell.env("HAIRLINE_FONT_DIR") : Qt.resolvedUrl("../assets/fonts/")
   readonly property string fallback: "Iosevka Nerd Font"
 
   // { id, name, family, files? } in switcher order. `files` marks a bundled font.
@@ -27,8 +27,10 @@ Singleton {
   ]
 
   readonly property var current: find(Settings.font)
-  // A bundled font counts only once its first file is loaded; until then (or on failure) use the fallback.
-  readonly property bool currentReady: !current?.files || (loaders.objectAt(0)?.status === FontLoader.Ready)
+  // A bundled font counts once its first file is loaded (Instantiator.object notifies, objectAt() doesn't);
+  // an installed one only if the family exists. Otherwise the fallback, never Qt's proportional default.
+  readonly property bool currentReady: current?.files ? loaders.object?.status === FontLoader.Ready
+                                                      : Qt.fontFamilies().includes(current?.family ?? "")
   readonly property string family: current && currentReady ? current.family : fallback
 
   Instantiator {

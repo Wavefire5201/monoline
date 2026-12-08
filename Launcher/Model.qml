@@ -45,15 +45,16 @@ Scope {
     case "emoji": next = emoji.query(q, 300); break;
     default: next = [];
     }
-    model.items = next;
     const i = keepId ? next.findIndex(x => x.id === keepId) : -1;
-    if (i > 0) model.selected = i;
+    model.items = next;
+    model.selected = Math.max(0, i);
+    // The ^k list stays open only while its item survives a background refresh.
+    if (i < 0) model.actionsOpen = false;
   }
   readonly property int total: mode === "clip" ? clip.entries.length : mode === "emoji" ? (emoji.list?.length ?? 0) : apps.total
   readonly property var current: items[selected] ?? null
   readonly property var actions: current?.actions ?? []
 
-  onItemsChanged: { selected = 0; actionsOpen = false; }
   onQueryChanged: refresh()
   onModeChanged: { query = ""; refresh(); }
 

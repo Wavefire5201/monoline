@@ -47,6 +47,8 @@ ShellRoot {
     function query(): string { return launcherWin.item?.model.query ?? ""; }
     function results(): string { return (launcherWin.item?.model.items ?? []).map(i => i.title).join("\n"); }
     function selected(): int { return launcherWin.item?.model.selected ?? -1; }
+    function actionsOpen(): bool { return launcherWin.item?.model.actionsOpen ?? false; }
+    function previewFits(): bool { return launcherWin.item?.previewFits() ?? true; }
     function mode(): string { return launcherWin.item?.model.mode ?? ""; }
     function look(): string { return launcherWin.item?.look ?? ""; }
   }
@@ -112,7 +114,8 @@ ShellRoot {
     function titleText(): string { return bars.instances[0]?.title.titleText ?? ""; }
     function layout(): string {
       const b = bars.instances[0];
-      return JSON.stringify({ titleRight: Math.round(b.title.x + b.title.width), rightLeft: Math.round(b.rightGroup.x) });
+      return JSON.stringify({ titleRight: Math.round(b.title.x + b.title.width), rightLeft: Math.round(b.rightGroup.x),
+                               titleTextWidth: Math.round(b.title.textWidth) });
     }
   }
 }

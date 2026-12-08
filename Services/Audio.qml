@@ -9,7 +9,7 @@ Singleton {
 
   readonly property PwNode sink: Pipewire.defaultAudioSink
   readonly property PwNode source: Pipewire.defaultAudioSource
-  readonly property bool ready: !!sink?.audio
+  readonly property bool ready: !!sink?.ready && !!sink.audio  // bound, not just present
   readonly property real volume: sink?.audio?.volume ?? 0
   readonly property bool muted: sink?.audio?.muted ?? false
   readonly property bool micMuted: source?.audio?.muted ?? false
