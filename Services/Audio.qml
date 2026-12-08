@@ -19,5 +19,10 @@ Singleton {
   function toggleMute(): void { if (root.ready) root.sink.audio.muted = !root.sink.audio.muted; }
   function toggleMicMute(): void { if (root.source?.audio) root.source.audio.muted = !root.source.audio.muted; }
 
+  // Changes made on the bar itself: the bar's meter already shows them, so the OSD stays down.
+  property real quietUntil: 0
+  function barStep(steps: int): void { root.quietUntil = Date.now() + 400; root.step(steps); }
+  function barToggleMute(): void { root.quietUntil = Date.now() + 400; root.toggleMute(); }
+
   PwObjectTracker { objects: [root.sink, root.source] }
 }

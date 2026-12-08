@@ -16,6 +16,7 @@ Singleton {
   property alias launcherLook: adapter.launcherLook
   property alias coffee: adapter.coffee
   property alias barOpacity: adapter.barOpacity
+  property alias currencies: adapter.currencies
   property alias aiCollector: adapter.aiCollector
   property alias aiOrder: adapter.aiOrder
   property alias aiCodex2Profile: adapter.aiCodex2Profile
@@ -68,6 +69,8 @@ Singleton {
       property string launcherLook: "fzf"
       property bool coffee: false
       property real barOpacity: 0.85
+      // What "100 usd" converts to in the launcher (ISO codes, in this order).
+      property var currencies: ["USD", "EUR", "JPY", "GBP", "CNY"]
       property string aiCollector: Quickshell.env("HOME") + "/.config/noctalia/plugins/ai-usage-lite/collector.py"
       property string aiOrder: "claude,codex,codex2,antigravity,opencode"
       property string aiCodex2Profile: "power"

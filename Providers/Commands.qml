@@ -31,6 +31,18 @@ Scope {
       if (p.canGoNext) c.push({ key: "media:next", title: "media: next", sub: who, aliases: ["skip"], run: () => p.next() });
       if (p.canGoPrevious) c.push({ key: "media:prev", title: "media: previous", sub: who, run: () => p.previous() });
     }
+    if (Bt.present) {
+      c.push({ key: "bt:power", title: `bluetooth: turn ${Bt.on ? "off" : "on"}`, sub: `now ${Bt.on ? "on" : "off"}`,
+               aliases: ["bt"], run: () => Bt.setOn(!Bt.on) });
+      for (const d of Bt.paired) {
+        const name = (d.name || d.address).toLowerCase();
+        c.push(d.connected
+          ? { key: "bt:off:" + d.address, title: `bluetooth: disconnect ${name}`, sub: d.batteryAvailable ? `battery ${Math.round(d.battery * 100)}%` : "connected",
+              aliases: ["bt " + name], run: () => d.disconnect() }
+          : { key: "bt:on:" + d.address, title: `bluetooth: connect ${name}`, sub: Bt.on ? "paired" : "paired · turns bluetooth on",
+              aliases: ["bt " + name], run: () => Bt.connect(d) });
+      }
+    }
     c.push({ key: "notif:dnd", title: `notifications: do not disturb ${Notifs.dnd ? "off" : "on"}`, sub: `now ${Notifs.dnd ? "on" : "off"}`,
              aliases: ["dnd"], run: () => Notifs.dnd = !Notifs.dnd });
     c.push({ key: "notif:clear", title: "notifications: clear", sub: `${Notifs.list.length} in history`, run: () => Notifs.clear() });

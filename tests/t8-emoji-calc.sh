@@ -50,6 +50,16 @@ $D shot .dev/t8-calc.png
 $D type -k Return
 waitfor '[[ $(paste) == "3.106856 mi" ]]' "clipboard holds '$(paste)'" 12
 waitfor '[[ $(qalcs) == 0 ]]' "qalc still running after the launcher closed"
+# A bare amount of money lists it in the other usual currencies; a pair with no amount means 1.
+open_run
+$D type '100 usd'
+waitfor '[[ $(L results | head -4 | rg -c "^(€|¥|£|CNY)") == 4 ]]' "100 usd → $(L results | head -4 | tr '\n' '|')" 60
+$D shot .dev/t8-currency.png
+$D type -k Escape
+open_run
+$D type 'usd to yen'
+waitfor '[[ $(L results | head -1) == ¥* ]]' "usd to yen → $(L results | head -1)" 60
+$D type -k Escape
 # Non-maths stays out of the calculator.
 open_run
 $D type 'firefox'

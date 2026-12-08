@@ -77,12 +77,22 @@ Scope {
         };
       },
       run: () => root.launch(e),
-      actions: [{ id: id + ":open", title: "open", run: () => root.launch(e) }]
-        .concat((e.actions ?? []).map((a, i) => ({
-          id: `${id}:a${i}`,
-          title: a.name.toLowerCase(),
-          run: () => { root.record(e.id); a.execute(); },
-        }))),
+      // A getter: focus and close are offered only while the app has a window.
+      get actions() {
+        const w = root.windowOf(e);
+        const at = w ? `address:${String(w.address).startsWith("0x") ? w.address : "0x" + w.address}` : "";
+        return [{ id: id + ":open", title: "open", key: "↵", run: () => root.launch(e) }]
+          .concat(w ? [
+            { id: id + ":focus", title: `focus its window (ws ${w.workspace?.id ?? "?"})`, key: "^f", run: () => Hyprland.dispatch(`hl.dsp.focus({ window = "${at}" })`) },
+            { id: id + ":close", title: "close its window", key: "^q", run: () => Hyprland.dispatch(`hl.dsp.window.close({ window = "${at}" })`) },
+          ] : [])
+          .concat((e.actions ?? []).map((a, i) => ({
+            id: `${id}:a${i}`,
+            title: a.name.toLowerCase(),
+            run: () => { root.record(e.id); a.execute(); },
+          })))
+          .concat(root.usage[e.id] ? [{ id: id + ":reset", title: "forget how often it was opened", keep: true, run: () => root.forget(e.id) }] : []);
+      },
     };
   }
 
@@ -98,11 +108,19 @@ Scope {
     file.setText(JSON.stringify(u));
   }
 
-  // Workspace of an open window of this app, or 0.
-  function runningOn(e): int {
+  // An open window of this app (HyprlandToplevel), or null.
+  function windowOf(e): var {
     const ids = [e.id, e.startupClass].filter(Boolean).map(s => s.toLowerCase());
-    const t = Hyprland.toplevels.values.find(t => ids.includes((t.lastIpcObject?.class ?? "").toLowerCase()));
-    return t?.workspace?.id ?? 0;
+    return Hyprland.toplevels.values.find(t => ids.includes((t.lastIpcObject?.class ?? t.wayland?.appId ?? "").toLowerCase())) ?? null;
+  }
+  // Workspace of an open window of this app, or 0.
+  function runningOn(e): int { return root.windowOf(e)?.workspace?.id ?? 0; }
+
+  function forget(id: string): void {
+    const u = Object.assign({}, root.usage);
+    delete u[id];
+    root.usage = u;
+    file.setText(JSON.stringify(u));
   }
 
   function ago(ms: real): string {

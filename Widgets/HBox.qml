@@ -9,6 +9,8 @@ Item {
   property color titleColor: accent
   property int padding: Theme.px(12)
   default property alias content: body.data
+  // Items cut into the top edge at the right, like the title on the left ("── [c] clear ──┐").
+  property alias trailing: trail.data
   // The border runs through the middle of the title's lowercase letters (baseline minus half the
   // x-height), not the middle of its line box, which sits ~2 px lower and makes the title look raised.
   readonly property real ttlHalf: title === "" ? 0 : Math.round(ttl.baselineOffset - fm.xHeight / 2) - 1  // hinted glyphs sit 1 px above baselineOffset
@@ -32,6 +34,15 @@ Item {
     height: ttl.implicitHeight
     color: Theme.bg
     T { id: ttl; anchors.centerIn: parent; text: root.title; color: root.titleColor }
+  }
+
+  Rectangle {
+    visible: trail.children.length > 0
+    x: root.width - Theme.px(14) - width
+    width: trail.implicitWidth + 12
+    height: ttl.implicitHeight
+    color: Theme.bg
+    Row { id: trail; anchors.centerIn: parent; spacing: Theme.px(14) }
   }
 
   // Inside the 1 px border even with padding 0, so full-width content (footers, rules) never covers it.

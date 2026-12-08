@@ -3,6 +3,8 @@
 #   scripts/try.sh on    stop noctalia; start hairline and the cliphist watchers; bind Super+Space/V/./N
 #   scripts/try.sh restart  restart hairline (picks up startup settings such as the render loop); rebind
 #   scripts/try.sh off   stop hairline; reload Hyprland (drops the temporary binds); start noctalia
+#   scripts/try.sh binds add the temporary binds if a config reload dropped them (hairline runs this itself
+#                        on every reload while it runs under try.sh: HAIRLINE_TRIAL=1)
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 STATE=$ROOT/.dev/try
@@ -38,7 +40,7 @@ bind_ours() {
     hl.bind('SUPER + N', hl.dsp.global('hairline:history'))" >/dev/null
 }
 start_hairline() {
-  hl_exec "sh -c 'exec qs -p $ROOT --allow-duplicate >$STATE/qs.log 2>&1'"
+  hl_exec "sh -c 'HAIRLINE_TRIAL=1 exec qs -p $ROOT --allow-duplicate >$STATE/qs.log 2>&1'"
   for _ in $(seq 1 30); do [[ -n $(hairline) ]] && break; sleep 0.2; done
   [[ -n $(hairline) ]] || { echo "hairline did not start; see $STATE/qs.log"; exit 1; }
   bind_ours
@@ -83,5 +85,9 @@ case ${1:-} in
     for _ in $(seq 1 30); do [[ -n $(live_qs -c noctalia-shell) ]] && break; sleep 0.2; done
     [[ -n $(live_qs -c noctalia-shell) ]] && echo "noctalia back" || { echo "noctalia did not start"; exit 1; }
     ;;
-  *) sed -n '2,5p' "$0"; exit 2 ;;
+  binds)
+    # A reload clears and re-adds the config's binds a moment after its event: keep ours present for 5 s
+    # (bind_ours adds only while Super+Space has fewer than two binds, so this never doubles them).
+    for _ in $(seq 1 10); do sleep 0.5; bind_ours; done ;;
+  *) sed -n '2,7p' "$0"; exit 2 ;;
 esac

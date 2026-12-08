@@ -153,7 +153,7 @@ HBox {
             T {
               id: kind
               anchors { right: parent.right; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
-              text: row.modelData.kind ?? ""
+              text: row.modelData.key ?? row.modelData.badge ?? row.modelData.kind ?? ""
               color: Theme.dim
               font.pixelSize: Theme.small
             }
@@ -192,11 +192,14 @@ HBox {
       Row {
         anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }
         spacing: Theme.px(8)
-        T { anchors.verticalCenter: parent.verticalCenter; text: root.model.actionsOpen ? "run" : "open"; color: Theme.dim; font.pixelSize: Theme.small }
+        T { anchors.verticalCenter: parent.verticalCenter; text: root.model.actionsOpen ? "run" : (root.model.current?.actions?.[0]?.title ?? "open"); color: Theme.dim; font.pixelSize: Theme.small }
         Chip { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
         Rectangle { width: 1; height: Theme.px(16); color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
         T { anchors.verticalCenter: parent.verticalCenter; text: "actions"; color: Theme.dim; font.pixelSize: Theme.small }
         Chip { anchors.verticalCenter: parent.verticalCenter; text: "^l" }
+        Rectangle { width: 1; height: Theme.px(16); color: Theme.line; anchors.verticalCenter: parent.verticalCenter }
+        T { anchors.verticalCenter: parent.verticalCenter; text: "help"; color: Theme.dim; font.pixelSize: Theme.small }
+        Chip { anchors.verticalCenter: parent.verticalCenter; text: "^/" }
       }
     }
   }

@@ -20,7 +20,10 @@ ShellRoot {
   Variants {
     id: bars
     model: Quickshell.screens
-    Bar { onOpenHistory: Notifs.historyOpen = !Notifs.historyOpen }
+    Bar {
+      onOpenHistory: Notifs.historyOpen = !Notifs.historyOpen
+      onOpenCommands: query => { launcherIpc.open(""); if (launcherWin.item) launcherWin.item.model.query = query; }
+    }
   }
 
   Osd { id: osd }
@@ -48,6 +51,16 @@ ShellRoot {
 
   // Keybinds without a process spawn (~20 ms each): Hyprland sends these straight here.
   //   hl.bind("SUPER + space", hl.dsp.global("hairline:launcher"))   and clipboard, emoji, history
+  // Under scripts/try.sh the Super binds are added at runtime, and any Hyprland config reload drops them
+  // (Super+Space then runs the config's old launcher): add them back.
+  Connections {
+    target: Hyprland
+    enabled: Quickshell.env("HAIRLINE_TRIAL") === "1"
+    function onRawEvent(event) {
+      if (event.name === "configreloaded")
+        Quickshell.execDetached(["sh", "-c", 'exec "$1" binds >/dev/null 2>&1', "sh", Qt.resolvedUrl("scripts/try.sh").toString().replace("file://", "")]);
+    }
+  }
   GlobalShortcut { appid: "hairline"; name: "launcher"; description: "Toggle the launcher"; onPressed: launcherIpc.toggle() }
   GlobalShortcut { appid: "hairline"; name: "clipboard"; description: "Clipboard history"; onPressed: launcherIpc.toggleMode("clip") }
   GlobalShortcut { appid: "hairline"; name: "emoji"; description: "Emoji picker"; onPressed: launcherIpc.toggleMode("emoji") }
@@ -68,6 +81,7 @@ ShellRoot {
       if (launcherWin.shown && launcherWin.item?.model.mode === mode) launcherWin.shown = false; else open(mode);
     }
     // Introspection for tests.
+    function settled(): bool { return !!launcherWin.item?.settled; }
     function isOpen(): bool { return launcherWin.shown && !!launcherWin.item?.visible; }
     function query(): string { return launcherWin.item?.model.query ?? ""; }
     function results(): string { return (launcherWin.item?.model.items ?? []).map(i => i.title).join("\n"); }
@@ -91,6 +105,7 @@ ShellRoot {
   IpcHandler {
     target: "osd"
     function flash(kind: string): void { osd.show(kind === "mic" ? "mic" : "vol"); }
+    function barStep(steps: int): void { Audio.barStep(steps); }
     // Introspection for tests.
     function visible(): bool { return osd.visible; }
     function text(): string { return osd.text; }
@@ -148,6 +163,8 @@ ShellRoot {
   IpcHandler {
     target: "bar"
     function segments(): string { return JSON.stringify(bars.instances[0]?.segments ?? {}); }
+    function segment(name: string): bool { return !!bars.instances[0]?.segments[name]; }
+    function volText(): string { return bars.instances[0]?.vol.label ?? ""; }
     function titleText(): string { return bars.instances[0]?.title.titleText ?? ""; }
     function layout(): string {
       const b = bars.instances[0];
@@ -162,5 +179,7 @@ ShellRoot {
       return JSON.stringify({ open: c?.open ?? false, visible: c?.visible ?? false, month: c?.month ?? -1, year: c?.year ?? -1 });
     }
     function calendarShift(n: int): void { bars.instances[0]?.clock.calendar.shift(n); }
+    function sysToggle(): void { const s = bars.instances[0]?.sys; if (s) { s.pinned = !s.pinned; s.overview.open = s.pinned; } }
+    function sys(): string { return JSON.stringify({ open: bars.instances[0]?.sys.overview.open ?? false, info: Sys.info, rows: bars.instances[0]?.sys.overview.rows.length ?? 0 }); }
   }
 }

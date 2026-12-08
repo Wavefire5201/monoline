@@ -34,6 +34,7 @@ PanelWindow {
   mask: Region {}  // never takes input
 
   function show(kind: string): void {
+    if (Date.now() < Audio.quietUntil) return;  // changed on the bar
     root.kind = kind;
     root.visible = true;
     hide.restart();

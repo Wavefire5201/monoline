@@ -44,6 +44,7 @@ Three ways to change them; all take effect at once, no restart:
   | `font` | `iosevka` | see Fonts below |
   | `launcherLook` | `fzf` | `fzf`, `palette` |
   | `barOpacity` | `0.85` | `0.3`–`1` |
+  | `currencies` | `["USD","EUR","JPY","GBP","CNY"]` | what "100 usd" converts to in the launcher |
   | `coffee` | `false` | keep the screen awake |
   | `aiOrder` | `claude,codex,codex2,antigravity,opencode` | AI usage segment order |
   | `aiInterval` | `120` | AI usage refresh, seconds |
@@ -52,15 +53,16 @@ Three ways to change them; all take effect at once, no restart:
 
 ## Launcher keys
 
-| Key | Does |
-|---|---|
-| type | filter |
-| `↑` `↓`, `^j` `^k`, `^n` `^p` | move |
-| `PgUp` `PgDn` | move by 8 |
-| `↵` | open / copy / run |
-| `^l` | actions for the selection (`^h` or `Esc` back) |
-| `Tab` / `Shift+Tab` | next / previous mode (run → apps → clipboard → emoji) |
-| `Esc` | close (or close the actions list) |
+The full list is in the launcher itself: type `?` in run mode, or press `^/` anywhere.
+
+- `↵` pastes clipboard entries, emoji and answers into the window the launcher was opened over
+  (Ctrl+Shift+V in terminals, Ctrl+V elsewhere; only copies when no window is focused); opens apps.
+  `⇧↵` copies without pasting.
+- `^j` `^k` move (also arrows, `^n` `^p`), `^l` lists every action with its shortcut, `^h` or `Esc` goes back.
+- Action shortcuts work straight from the list. Clipboard: `^s` pin, `^x` delete, `^⇧x` delete
+  everything from the same app, `^e` edit, `^o` open, `^w` save, `^m` markdown link, `^t` page title,
+  `^r` OCR. Apps: `^f` focus its window, `^q` close it. Emoji: `^u` codepoint.
+- Pinned clipboard entries stay on top and are backed up in `<stateDir>/pins/`, so they outlive cliphist.
 
 ## Keybinds
 

@@ -65,6 +65,7 @@ Scope {
     const m = root.meta[x.id], r = [];
     if (m?.app) r.push(["source", m.app]);
     if (m?.t) r.push(["copied", Fmt.when(m.t, Date.now())]);
+    if (x.pinned) r.push(["pinned", Fmt.when(x.pinned.at, Date.now())]);
     return r.concat(what);
   }
 
@@ -78,66 +79,104 @@ Scope {
     return x.item;
   }
 
+  // Shell source of an entry's bytes: a pin's backup file (the same bytes, and it can't vanish), else cliphist.
+  function fileOf(x): string { return x.file || (x.pinned ? `${root.pinDir}/${x.pinned.file}` : ""); }
+  function src(x): var { return root.fileOf(x) ? ['cat "$1"', root.fileOf(x)] : ['cliphist decode "$1"', x.id]; }
+  function sh(x, tail: string, extra: var): void {
+    const [cmd, arg] = root.src(x);
+    Quickshell.execDetached(["sh", "-c", `${cmd} ${tail}`, "sh", arg].concat(extra ?? []));
+  }
+  function notify(title: string, body: string): void { Quickshell.execDetached(["notify-send", "-a", "hairline", title, body]); }
+  function stamp(): string { return new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"); }
+
+  // Actions per kind. key: the shortcut that runs it from the list (↵ is the row's own run); keep: stays
+  // open (the list changes under it).
   function item(x): var {
     const id = "clip:" + x.id;
     const d = root.details[x.id];
-    const copy = { id: id + ":copy", title: "copy", run: () => root.copy(x.id) };
-    const del = { id: id + ":delete", title: "delete from history", run: () => root.remove(x) };
+    const a = (name, title, key, run, keep) => ({ id: `${id}:${name}`, title, key, run, keep: !!keep });
+    const paste = a("paste", "paste", "↵", () => root.fileOf(x) ? Paste.file(root.fileOf(x)) : Paste.clip(x.id));
+    const copy = a("copy", "copy", "⇧↵", () => root.copy(x));
+    const pin = a("pin", x.pinned ? "unpin" : "pin to the top", "^s", () => root.togglePin(x), true);
+    const del = a("delete", "delete from history", "^x", () => root.remove(x), true);
+    const pinned = x.pinned ? { badge: "pinned" } : {};
     if (x.image) {
       const thumb = root.thumbs[x.id] ?? "";
-      const edit = { id: id + ":edit", title: "edit in satty (copies the result)", run: () => root.edit(x.id) };
-      return {
+      return Object.assign({
         id, clipId: x.id, section: "clip", kind: "image", icon: "", glyph: "▣", image: thumb,
         title: `image ${x.image.w}×${x.image.h}`,
         sub: `${x.image.fmt} · ${x.image.size}`,
         preview: { kind: "image", title: `image ${x.image.w}×${x.image.h}`, sub: `${x.image.fmt} · ${x.image.size}`,
                    image: d?.full ?? thumb, imageW: x.image.w, imageH: x.image.h,
                    rows: root.rows(x, [["type", `image (${x.image.fmt})`], ["dimensions", `${x.image.w}×${x.image.h}`], ["size", x.image.size]]) },
-        run: copy.run, actions: [copy, edit, del],
-      };
+        run: paste.run,
+        actions: [paste, copy,
+          a("edit", "edit in satty (copies the result)", "^e", () => root.sh(x, '> "$2" && satty --filename "$2" --copy-command wl-copy --actions-on-enter save-to-clipboard --early-exit; rm -f "$2"', [`${root.thumbDir}/edit-${Date.now()}.png`])),
+          a("view", "open in image viewer", "^o", () => root.sh(x, '> "$2" && imv "$2"; rm -f "$2"', [`${root.thumbDir}/view-${Date.now()}.png`])),
+          a("save", "save to ~/Pictures", "^w", () => {
+            const f = `${Quickshell.env("HOME")}/Pictures/clip-${root.stamp()}.png`;
+            root.sh(x, '| magick - "png:$2" && notify-send -a hairline "saved" "$2"', [f]);
+          }),
+          a("ocr", "copy the text in it (OCR)", "^r", () => root.sh(x, '| tesseract - - 2>/dev/null | sed "/^\\s*$/d" | wl-copy && notify-send -a hairline "copied the text" "from the image"')),
+          pin, del],
+      }, pinned);
     }
     if (x.url) {
       const card = LinkPreview.get(x.url);
       const ok = card && !card.failed;
       const site = ok ? card.siteName : LinkMeta.hostOf(x.url).replace(/^www\./, "");
-      const open = { id: id + ":open", title: "open in browser", run: () => Quickshell.execDetached(["xdg-open", x.url]) };
-      return {
+      const title = ok && card.title ? card.title : "";
+      const wl = t => () => Quickshell.execDetached(["wl-copy", "--", t]);
+      return Object.assign({
         id, clipId: x.id, section: "clip", kind: "link", icon: ok ? (card.faviconPath ?? "") : "", glyph: "↗",
         image: ok ? (card.imagePath ?? "") : "",
-        title: ok && card.title ? card.title : x.url,
+        title: title || x.url,
         sub: ok ? [site, card.description].filter(Boolean).join(" · ") : site,
         preview: {
           kind: "link",
-          title: ok && card.title ? card.title : site,
+          title: title || site,
           sub: x.url,
           image: ok ? (card.imagePath ?? "") : "",
           text: ok ? card.description : (card?.reason ? `no preview: ${card.reason} link` : ""),
           rows: root.rows(x, [["site", site], ["url", x.url]]),
         },
-        run: copy.run, actions: [copy, open, del],
-      };
+        run: paste.run,
+        actions: [paste, copy,
+          a("open", "open in browser", "^o", () => Quickshell.execDetached(["xdg-open", x.url])),
+          a("md", "copy as markdown link", "^m", wl(`[${title || site}](${x.url})`)),
+        ].concat(title ? [a("title", "copy the page title", "^t", wl(title))] : []).concat([pin, del]),
+      }, pinned);
     }
     const m = root.meta[x.id];
     const counts = m?.chars >= 0 ? [["chars", m.chars], ["words", m.words], ["lines", m.lines]] : [];
-    return {
+    const fromApp = m?.app ? [a("delapp", `delete everything copied from ${m.app}`, "^⇧x", () => root.removeFrom(m.app), true)] : [];
+    return Object.assign({
       id, clipId: x.id, section: "clip", kind: "clip", icon: "", glyph: "⎘", image: "",
       title: x.text, sub: m?.chars >= 0 ? `${m.chars} chars` : `${x.text.length} chars`,
       preview: { kind: "text", title: "text", sub: m?.app ? `from ${m.app}` : "", text: d?.text ?? x.text,
                  rows: root.rows(x, [["type", "text"]].concat(counts)) },
-      run: copy.run, actions: [copy, del],
-    };
+      run: paste.run,
+      actions: [paste, copy,
+        a("editor", "open in editor", "^e", () => {
+          const f = `${root.thumbDir}/edit-${Date.now()}.txt`;
+          root.sh(x, '> "$2" && ${TERMINAL:-kitty} -e ${EDITOR:-nvim} "$2"', [f]);
+        }),
+        a("save", "save to ~/Downloads", "^w", () => root.sh(x, '> "$2" && notify-send -a hairline "saved" "$2"', [`${Quickshell.env("HOME")}/Downloads/clip-${root.stamp()}.txt`])),
+        pin, del].concat(fromApp),
+    }, pinned);
   }
 
   // Decode the selected entry in full (once): text up to 8 KB with its line breaks, or the whole image.
   function detail(id: string): void {
     const x = root.entries.find(e => e.id === id);
     if (!x || root.details[id] || x.url) return;
+    if (x.file && x.image) { root.details = Object.assign({}, root.details, { [id]: { full: "file://" + x.file } }); root.stale(id); root.changed(); return; }
     detailProc.running = false;
     detailProc.entry = id;
     detailProc.isImage = !!x.image;
     detailProc.command = x.image
       ? ["sh", "-c", 'mkdir -p "$1"; f="$1/$2.full.png"; [ -s "$f" ] || cliphist decode "$2" | magick - "png:$f"; [ -s "$f" ] && echo ok', "sh", root.thumbDir, id]
-      : ["sh", "-c", 'cliphist decode "$1" | head -c 8192', "sh", id];
+      : ["sh", "-c", `${root.src(x)[0]} | head -c 8192`, "sh", root.src(x)[1]];
     detailProc.running = true;
   }
 
@@ -165,11 +204,49 @@ Scope {
       "sh", id]);
   }
 
-  function copy(id: string): void {
-    Quickshell.execDetached(["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", id]);
+  function copy(x): void { root.sh(x, "| wl-copy"); }
+
+  // Pins: kept first, and backed up (<stateDir>/pins/) so cliphist dropping or re-adding the entry loses
+  // nothing. Matched to entries by cliphist's preview line.
+  readonly property string pinDir: Settings.stateDir + "/pins"
+  property var pins: []  // [{key, file, at}], first pinned first
+  function loadPins(): void { try { root.pins = JSON.parse(pinIndex.text() || "[]"); } catch (e) { root.pins = []; } }
+  function savePins(): void { pinIndex.setText(JSON.stringify(root.pins)); }
+  function togglePin(x): void {
+    if (x.pinned) {
+      Quickshell.execDetached(["rm", "-f", `${root.pinDir}/${x.pinned.file}`]);
+      root.pins = root.pins.filter(p => p.key !== x.raw);
+    } else {
+      const file = `${Date.now()}.bin`;
+      root.sh(x, '> "$2.tmp" && mv "$2.tmp" "$2"', [`${root.pinDir}/${file}`]);
+      root.pins = [{ key: x.raw, file, at: Math.floor(Date.now() / 1000) }].concat(root.pins);
+    }
+    root.savePins();
+    root.refresh();
+  }
+  FileView {
+    id: pinIndex
+    path: root.pinDir + "/pins.json"
+    blockLoading: true
+    printErrors: false
+  }
+  Component.onCompleted: { Quickshell.execDetached(["mkdir", "-p", root.pinDir]); root.loadPins(); }
+
+  // Deleted lately: a list read started before the delete must not bring the entry back.
+  property var gone: ({})
+
+  function removeFrom(app: string): void {
+    for (const x of root.entries.filter(e => !e.file && root.meta[e.id]?.app === app)) root.remove(x);
   }
 
   function remove(x): void {
+    if (x.pinned) {
+      Quickshell.execDetached(["rm", "-f", `${root.pinDir}/${x.pinned.file}`]);
+      root.pins = root.pins.filter(p => p.key !== x.raw);
+      root.savePins();
+    }
+    if (x.file) { root.entries = root.entries.filter(e => e.id !== x.id); root.changed(); return; }
+    root.gone[x.id + "\t" + x.raw] = Date.now();
     Quickshell.execDetached(["sh", "-c", 'printf "%s\\t%s\\n" "$1" "$2" | cliphist delete; rm -f "$3" "$4"', "sh", x.id, x.raw, `${root.thumbDir}/${x.id}.png`, `${root.thumbDir}/${x.id}.full.png`]);
     root.entries = root.entries.filter(e => e.id !== x.id);
     root.changed();
@@ -196,13 +273,28 @@ Scope {
           const tab = line.indexOf("\t");
           if (tab < 0) continue;
           const id = line.slice(0, tab), raw = line.slice(tab + 1);
+          if (Date.now() - (root.gone[line] ?? 0) < 5000) continue;
           const m = raw.match(/^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/);
           const url = m ? null : LinkMeta.singleUrl(raw);
           out.push({ id, raw, text: raw, image: m ? { size: m[1], fmt: m[2], w: +m[3], h: +m[4] } : null, url });
         }
+        // Pins first, in pin order; a pin cliphist no longer has comes from its backup file.
+        const first = [];
+        for (const p of root.pins) {
+          let x = out.find(e => e.raw === p.key && !e.pinned);
+          if (!x) {
+            const m = p.key.match(/^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/);
+            x = { id: `pin-${p.file.replace(/\W/g, "")}`, raw: p.key, text: p.key, file: `${root.pinDir}/${p.file}`,
+                  image: m ? { size: m[1], fmt: m[2], w: +m[3], h: +m[4] } : null, url: m ? null : LinkMeta.singleUrl(p.key) };
+            if (x.image) root.thumbs[x.id] = "file://" + x.file;
+          }
+          x.pinned = p;
+          first.push(x);
+        }
+        const all = first.concat(out.filter(e => !e.pinned));
         // Prepare search text now, while the list lands at open, not on the first keystroke.
-        for (const x of out) root.hay(x);
-        root.entries = out;
+        for (const x of all) root.hay(x);
+        root.entries = all;
         // Cards for the newest links only; older ones are fetched when a search shows them.
         out.filter(x => x.url).slice(0, root.prefetch).forEach(x => root.preview(x));
         root.makeThumbs(out.filter(x => x.image).slice(0, 40).map(x => x.id));

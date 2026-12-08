@@ -105,7 +105,7 @@ HBox {
             T {
               id: kind
               anchors { right: parent.right; rightMargin: Theme.px(14); verticalCenter: parent.verticalCenter }
-              text: row.modelData.kind ?? ""
+              text: row.modelData.key ?? row.modelData.badge ?? row.modelData.kind ?? ""
               color: Theme.dim
             }
             MouseArea {
@@ -135,7 +135,8 @@ HBox {
           x: Theme.px(14)
           anchors.verticalCenter: parent.verticalCenter
           Repeater {
-            model: [["↵", "open"], ["^l", "actions"], ["tab", "mode"], ["esc", root.model.actionsOpen ? "back" : "close"]]
+            model: [["↵", root.model.actionsOpen ? "run" : (root.model.current?.actions?.[0]?.title ?? "open")], ["^l", "actions"], ["tab", "mode"],
+                    ["^/", "help"], ["esc", root.model.actionsOpen ? "back" : "close"]]
             delegate: Row {
               required property var modelData
               T { text: modelData[0]; color: Theme.green; font.pixelSize: Theme.small }

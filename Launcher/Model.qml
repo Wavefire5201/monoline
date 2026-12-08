@@ -21,8 +21,8 @@ Scope {
     { id: "emoji", name: "emoji" },
   ]
   readonly property string modeName: modes.find(m => m.id === mode)?.name ?? mode
-  readonly property string placeholder: ({ "": "search apps, clipboard, :emoji, math", apps: "search apps", clip: "search clipboard", emoji: "search emoji" })[mode] ?? ""
-  readonly property var sectionNames: ({ apps: "applications", clip: "clipboard", calc: "calculator", commands: "commands", emoji: "emoji" })
+  readonly property string placeholder: ({ "": "search apps, clipboard, :emoji, math · ? for help", apps: "search apps", clip: "search clipboard", emoji: "search emoji", help: "search keys, glyphs, the bar" })[mode] ?? ""
+  readonly property var sectionNames: Object.assign({ apps: "applications", clip: "clipboard", calc: "calculator", commands: "commands", emoji: "emoji" }, help.sections)
 
   // Not a binding: DesktopEntries fills in one entry at a time on first use, and a binding re-ran the
   // whole query per entry (259× on open, ~130 MB of garbage). Refresh explicitly, debounce the rest.
@@ -47,6 +47,7 @@ Scope {
     case "apps": next = apps.query(q); break;
     case "clip": next = clip.query(q, 100); break;
     case "emoji": next = emoji.query(q, 300); break;
+    case "help": next = help.query(q); break;
     default: next = [];
     }
     const i = keepId ? next.findIndex(x => x.id === keepId) : -1;
@@ -57,11 +58,18 @@ Scope {
     model.wantDetail();
     if (!keep) { perfLog.push({ k: "search", mode: model.mode, n: q.length, ms: Date.now() - t0 }); if (perfLog.length > 400) perfLog.splice(0, 200); }
   }
-  readonly property int total: mode === "clip" ? clip.entries.length : mode === "emoji" ? (emoji.list?.length ?? 0) : apps.total
+  readonly property int total: mode === "clip" ? clip.entries.length : mode === "emoji" ? (emoji.list?.length ?? 0)
+                             : mode === "help" ? help.items.length : apps.total
   readonly property var current: items[selected] ?? null
   readonly property var actions: current?.actions ?? []
 
-  onQueryChanged: refresh()
+  // "?" alone in run mode opens the help; ^/ toggles it from any mode and back.
+  property string beforeHelp: ""
+  function toggleHelp(): void {
+    if (mode === "help") mode = beforeHelp;
+    else { beforeHelp = mode; mode = "help"; }
+  }
+  onQueryChanged: { if (mode === "" && query === "?") { beforeHelp = ""; mode = "help"; } else refresh(); }
   onModeChanged: { query = ""; refresh(); }
 
   Timer { id: settle; interval: 60; onTriggered: { apps.reindex(); model.refresh(true); } }
@@ -99,10 +107,12 @@ Scope {
     const target = actionsOpen ? actions[actionSelected] : current;
     if (!target) return false;
     target.run();
-    return true;
+    if (target.keep) actionsOpen = false;
+    return !target.keep;
   }
 
   Apps { id: apps }
+  Help { id: help }
   Emoji { id: emoji }
   Commands { id: cmds }
   // An answer is part of the query's result, so it lands on top and selected (no keep).

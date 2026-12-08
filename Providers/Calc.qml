@@ -10,9 +10,13 @@ Scope {
   signal answered()
   property var pending: null  // network lookup waiting for typing to pause
 
+  // One answer per request: "100 usd" fans out to Settings.currencies, "10 km" to miles.
   function query(q: string): var {
-    const req = q ? CalcParse.parse(q) : null;
-    if (!req) return [];
+    if (!q) return [];
+    return CalcParse.parseAll(q, new Date(), Settings.currencies).reduce((out, req) => out.concat(root.one(q, req)), []);
+  }
+
+  function one(q: string, req): var {
     req.query = q;
     const key = JSON.stringify(req);
     const hit = calc.peek(key);
@@ -28,12 +32,15 @@ Scope {
 
   function item(r, req): var {
     const copy = () => { if (!r.failed) Quickshell.execDetached(["wl-copy", "--", String(r.copy)]); };
+    const paste = () => { if (!r.failed) Paste.text(String(r.copy)); };
     const glyph = req.kind === "time" ? "◷" : req.kind === "qalc" ? "=" : "$";
     return {
-      id: "calc:" + req.query, section: "calc", kind: req.kind === "qalc" ? "calc" : req.kind,
+      id: "calc:" + req.query + ":" + (req.expr ?? ""), section: "calc", kind: req.kind === "qalc" ? "calc" : req.kind,
       icon: "", glyph, image: "", title: r.title, sub: r.sub,
-      preview: { title: r.title, sub: r.failed ? r.sub : "↵ copies the answer", text: req.query },
-      run: copy, actions: r.failed ? [] : [{ id: "calc:copy", title: "copy", run: copy }],
+      preview: { title: r.title, sub: r.failed ? r.sub : "↵ pastes the answer · ⇧↵ copies it",
+                 text: req.expr ? req.expr.replace(" to -", " to ") : req.query },
+      run: paste,
+      actions: r.failed ? [] : [{ id: "calc:paste", title: "paste", key: "↵", run: paste }, { id: "calc:copy", title: "copy", key: "⇧↵", run: copy }],
     };
   }
 

@@ -65,11 +65,28 @@ PanelWindow {
   function close(): void { root.dismissed(); }
   function activate(): void { if (model.activate()) root.close(); }
 
+  // An action's shortcut ("^x", "^⇧x", "⇧↵") runs it from the list, without opening ^l.
+  function combo(e): string {
+    const shift = (e.modifiers & Qt.ShiftModifier) ? "⇧" : "";
+    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) return shift + "↵";
+    if (!(e.modifiers & Qt.ControlModifier) || e.key < Qt.Key_A || e.key > Qt.Key_Z) return "";
+    return "^" + shift + String.fromCharCode(e.key).toLowerCase();
+  }
+  function runShortcut(e): bool {
+    const c = root.combo(e);
+    const a = c ? model.actions.find(x => x.key === c) : null;
+    if (!a) return false;
+    a.run();
+    if (!a.keep) root.close();
+    else model.actionsOpen = false;
+    return true;
+  }
+
   function handleKey(e): void {
     root.keyAt = Date.now();
     const ctrl = e.modifiers & Qt.ControlModifier;
     if (e.key === Qt.Key_Escape) { if (model.actionsOpen) model.actionsOpen = false; else root.close(); }
-    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.activate();
+    else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) root.activate();
     // Vim-ish: ^j/^k move, ^l opens the actions, ^h goes back (emacs ^n/^p move too).
     else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_N || e.key === Qt.Key_J))) model.move(1);
     else if (e.key === Qt.Key_Up || (ctrl && (e.key === Qt.Key_P || e.key === Qt.Key_K))) model.move(-1);
@@ -79,7 +96,8 @@ PanelWindow {
     else if (e.key === Qt.Key_Backtab) model.cycleMode(-1);
     else if (ctrl && e.key === Qt.Key_L) { if (!model.actionsOpen) model.toggleActions(); }
     else if (ctrl && e.key === Qt.Key_H) { if (model.actionsOpen) model.actionsOpen = false; }
-    else return;
+    else if (ctrl && (e.key === Qt.Key_Slash || e.key === Qt.Key_Question)) { model.actionsOpen = false; model.toggleHelp(); }
+    else if (!root.runShortcut(e)) return;
     e.accepted = true;
   }
 

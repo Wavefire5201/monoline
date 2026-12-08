@@ -2,21 +2,19 @@ import QtQuick
 import qs.Theme
 import qs.Services
 import qs.Widgets
-import "../Helpers/Fmt.js" as Fmt
 
-// "vol ██████░░░░" — scroll to change, click to mute.
+// "vol 45%" — scroll to change, click to mute; no OSD for either (the segment shows it).
 Seg {
   id: vol
   lineLeft: true
   interactive: true
   visible: Audio.ready
-  readonly property var m: Fmt.meter(Audio.volume, 10)
+  readonly property string label: Audio.muted ? "vol muted" : `vol ${Math.round(Audio.volume * 100)}%`
 
-  onClicked: Audio.toggleMute()
-  onScrolled: steps => Audio.step(steps)
+  onClicked: Audio.barToggleMute()
+  onScrolled: steps => Audio.barStep(steps)
 
   T { text: "vol "; color: Theme.dim }
-  T { visible: !Audio.muted; text: vol.m.on; color: Theme.green }
-  T { visible: !Audio.muted; text: vol.m.off; color: Theme.faint }
+  T { visible: !Audio.muted; text: Math.round(Audio.volume * 100) + "%" }
   T { visible: Audio.muted; text: "muted"; color: Theme.red }
 }

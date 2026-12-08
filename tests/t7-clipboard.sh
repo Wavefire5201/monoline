@@ -55,6 +55,7 @@ waitfor '[[ $(L isOpen) == false ]]' "launcher stayed open after copying"
 # The copy runs detached (cliphist decode | wl-copy), so give it a moment.
 paste() { (source .dev/nested.env; WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2>/dev/null) || true; }
 waitfor '[[ $(paste) == $'"'"'hello from hairline\nsecond line'"'"' ]]' "clipboard holds '$(paste)'" 8
+sleep 0.5  # Enter pastes: let its Ctrl+V go out before the launcher opens again
 
 # The run mode shows clipboard matches under their own section.
 L toggle
@@ -67,7 +68,7 @@ $D type -k Escape
 pick() {
   $D type -M ctrl l -m ctrl; sleep 0.3
   waitfor '[[ $(L actionsOpen) == true ]]' "^l did not open the actions list"
-  local i; for i in 1 2 3 4 5 6; do [[ $(L actionTitle) == "$1"* ]] && break; $D type -k Down; done
+  local i; for i in $(seq 1 12); do [[ $(L actionTitle) == "$1"* ]] && break; $D type -k Down; done
   [[ $(L actionTitle) == "$1"* ]] || fail "no '$1' action: $(L actionTitles | tr '\n' '|')"
   $D type -k Return
 }
@@ -153,6 +154,52 @@ waitfor '[[ $(L previewImage) == *full.png ]]' "image preview is not the full im
 pick edit
 waitfor '[[ -n $(nested hyprctl clients -j | jq -r ".[] | select(.class | test(\"satty\")) | .pid") ]]' "edit did not open satty" 40
 spid=$(nested hyprctl clients -j | jq -r '.[] | select(.class | test("satty")) | .pid'); kill "$spid"
+
+# Enter pastes into the window the launcher opened over (here a raw-mode terminal reading 11 bytes).
+rm -f .dev/t7-pasted.txt
+nested setsid kitty --class kitty-t7paste -e sh -c "stty raw -echo; head -c 11 > $PWD/.dev/t7-pasted.txt" >/dev/null 2>&1 &
+waitfor '[[ $(nested hyprctl activewindow -j | jq -r .class) == kitty-t7paste ]]' "paste target did not get focus"
+printf 'paste probe' | cliphist store
+L open clip
+waitfor '[[ $(L results | head -1) == "paste probe" ]]' "paste probe not on top: $(L results | head -1)"
+$D type -k Return
+waitfor '[[ $(cat .dev/t7-pasted.txt 2>/dev/null) == "paste probe" ]]' "Enter did not paste: '$(cat .dev/t7-pasted.txt 2>/dev/null)'" 20
+[[ $(paste) == "paste probe" ]] || fail "paste did not leave the text on the clipboard"
+# The terminal exits once it has read the paste; let it close before the launcher opens again.
+waitfor '[[ -z $(nested hyprctl clients -j | jq -r ".[] | select(.class == \"kitty-t7paste\") | .pid") ]]' "paste target did not exit"
+
+# Shortcuts run an action without opening ^l. ^x deletes and leaves the launcher open on the list.
+printf 'delete me' | cliphist store
+L open clip
+waitfor '[[ $(L results | head -1) == "delete me" && $(L settled) == true ]]' "delete probe not on top"
+$D type -M ctrl x -m ctrl
+waitfor '[[ $(L results) != *"delete me"* ]]' "^x did not delete: $(L results | head -2 | tr '\n' '|')"
+[[ $(L isOpen) == true ]] || fail "^x closed the launcher"
+[[ $(cliphist list | grep -c 'delete me') == 0 ]] || fail "^x left the entry in cliphist"
+L close
+
+# ^s pins: a pinned entry stays first under newer copies and outlives cliphist losing it; ^s unpins.
+printf 'pin me' | cliphist store
+L open clip
+waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pin probe not on top"
+$D type -M ctrl s -m ctrl
+waitfor '[[ $(L previewRows) == *'"'"'["pinned"'"'"'* ]]' "^s did not pin: $(L previewRows)"
+L close
+printf 'newer copy' | cliphist store
+L open clip
+waitfor '[[ $(L results | head -1) == "pin me" && $(L results | sed -n 2p) == "newer copy" ]]' "pinned entry not first: $(L results | head -2 | tr '\n' '|')"
+L close
+cliphist list | grep -F 'pin me' | cliphist delete
+L open clip
+waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pinned entry lost when cliphist dropped it: $(L results | head -1)"
+$D type -k Return
+waitfor '[[ $(paste) == "pin me" ]]' "pasting a pin kept only in the backup gave '$(paste)' (open=$(L isOpen) top=$(L results | head -1) pins=$(ls $HAIRLINE_STATE_DIR/pins | tr '\n' ' '))" 8
+L open clip
+waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pin not on top after reopening"
+$D type -M ctrl s -m ctrl
+waitfor '[[ $(L previewRows) != *'"'"'["pinned"'"'"'* ]]' "^s did not unpin"
+L close
+kpid=$(nested hyprctl clients -j | jq -r '.[] | select(.class == "kitty-t7paste") | .pid'); [[ -n $kpid ]] && kill "$kpid" 2>/dev/null || true
 
 errors
 echo "PASS t7-clipboard"

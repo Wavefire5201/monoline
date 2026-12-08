@@ -22,10 +22,13 @@ PanelWindow {
   readonly property alias title: title
   readonly property alias tray: tray
   readonly property alias clock: clock
+  readonly property alias sys: sys
   readonly property alias rightGroup: right
   readonly property var segments: ({ media: media.visible, tray: tray.visible, privacy: privacy.visible,
-                                      ai: ai.visible, notif: notif.visible })
+                                      ai: ai.visible, notif: notif.visible, bt: bt.visible })
+  readonly property alias vol: vol
   signal openHistory()
+  signal openCommands(string query)
 
   IdleInhibitor { window: bar; enabled: Settings.coffee }
 
@@ -63,8 +66,9 @@ PanelWindow {
       Tray { id: tray; barWindow: bar }
       PrivacySeg { id: privacy }
       AiSeg { id: ai }
-      SysSeg {}
-      Volume {}
+      SysSeg { id: sys; barWindow: bar }
+      BtSeg { id: bt; onOpenCommands: bar.openCommands("bluetooth") }
+      Volume { id: vol }
       Coffee {}
       NotifSeg { id: notif; onOpenHistory: bar.openHistory() }
       Clock { id: clock; barWindow: bar }

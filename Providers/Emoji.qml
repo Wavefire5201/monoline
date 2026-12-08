@@ -49,17 +49,24 @@ Scope {
   }
 
   function item(x): var {
-    const copy = () => root.pick(x.e);
+    const paste = () => root.pick(x.e, true), copy = () => root.pick(x.e, false);
+    const cp = [...x.e].map(c => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")).join(" ");
     return {
       id: "emoji:" + x.e, section: "emoji", kind: "emoji", icon: "", glyph: x.e, image: "",
       title: x.name, sub: x.cat,
       preview: { title: x.name, sub: x.cat, text: "" },
-      run: copy, actions: [{ id: "emoji:" + x.e + ":copy", title: "copy", run: copy }],
+      run: paste,
+      actions: [
+        { id: "emoji:" + x.e + ":paste", title: "paste", key: "↵", run: paste },
+        { id: "emoji:" + x.e + ":copy", title: "copy", key: "⇧↵", run: copy },
+        { id: "emoji:" + x.e + ":cp", title: `copy the codepoint (${cp})`, key: "^u", run: () => Quickshell.execDetached(["wl-copy", "--", cp]) },
+      ],
     };
   }
 
-  function pick(e: string): void {
-    Quickshell.execDetached(["wl-copy", "--", e]);
+  function pick(e: string, paste: bool): void {
+    if (paste) Paste.text(e);
+    else Quickshell.execDetached(["wl-copy", "--", e]);
     const u = Object.assign({}, root.usage);
     u[e] = { count: (u[e]?.count ?? 0) + 1, last: Date.now() };
     root.recent = null;

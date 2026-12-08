@@ -44,23 +44,22 @@ PanelWindow {
       e.accepted = true;
     }
 
+    trailing: [
+      T {
+        text: "[c] clear"
+        color: clr.containsMouse ? Theme.fg : Theme.dim
+        MouseArea { id: clr; anchors.fill: parent; hoverEnabled: true; onClicked: Notifs.clear() }
+      },
+      T {
+        text: `[n] dnd ${Notifs.dnd ? "on" : "off"}`
+        color: Notifs.dnd ? Theme.yellow : dnd.containsMouse ? Theme.fg : Theme.dim
+        MouseArea { id: dnd; anchors.fill: parent; hoverEnabled: true; onClicked: Notifs.dnd = !Notifs.dnd }
+      }
+    ]
+
     Column {
       width: parent.width
       spacing: Theme.px(10)
-
-      Row {
-        spacing: Theme.px(14)
-        T {
-          text: "[c] clear"
-          color: clr.containsMouse ? Theme.fg : Theme.dim
-          MouseArea { id: clr; anchors.fill: parent; hoverEnabled: true; onClicked: Notifs.clear() }
-        }
-        T {
-          text: `[n] dnd ${Notifs.dnd ? "on" : "off"}`
-          color: Notifs.dnd ? Theme.yellow : dnd.containsMouse ? Theme.fg : Theme.dim
-          MouseArea { id: dnd; anchors.fill: parent; hoverEnabled: true; onClicked: Notifs.dnd = !Notifs.dnd }
-        }
-      }
 
       T {
         visible: Notifs.list.length === 0

@@ -46,6 +46,31 @@ $D shot .dev/t2-cal.png
 $D ipc bar calendarToggle; sleep 0.3
 [[ $($D ipc bar calendar | jq .open) == false ]] || fail "calendar did not close"
 
+# Volume reads as a percentage of the real default sink ("vol 45%", or "vol muted").
+want=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{ if ($3 == "[MUTED]") print "vol muted"; else printf "vol %d%%\n", $2 * 100 + 0.5 }')
+[[ $($D ipc bar volText) == "$want" ]] || fail "volume segment '$($D ipc bar volText)', want '$want'"
+
+# Bluetooth stays out of the bar while the adapter is off; its commands are in the launcher either way.
+# Read-only: the adapter is the real one (system bus), so the test never toggles it.
+if [[ $(bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2}') == no ]]; then
+  [[ $($D ipc bar segment bt) == false ]] || fail "bluetooth segment shown while the adapter is off"
+fi
+$D ipc launcher open ""
+sleep 0.6; $D type 'bluetooth'
+for _ in $(seq 1 20); do [[ $($D ipc launcher results) == *"bluetooth: turn "* ]] && break; sleep 0.1; done
+[[ $($D ipc launcher results) == *"bluetooth: turn "* ]] || fail "no bluetooth command: $($D ipc launcher results | head -3 | tr '\n' '|')"
+$D ipc launcher close
+
+# System overview: opens on the cpu/mem segment with disks, load and a network rate, then closes.
+$D ipc bar sysToggle
+waitfor() { local i; for i in $(seq 1 30); do eval "$1" && return 0; sleep 0.1; done; fail "$2"; }
+waitfor '[[ $($D ipc bar sys | jq -r ".open and (.info.disks | any(.mount == \"/\")) and (.info.rx != null)") == true ]]' \
+  "overview missing disks or net rate: $($D ipc bar sys | jq -c '{open, disks: (.info.disks | length), rx: .info.rx}')"
+[[ $($D ipc bar sys | jq '.info.load | length') == 3 ]] || fail "overview has no load average"
+$D shot .dev/t2-sys.png
+$D ipc bar sysToggle; sleep 0.3
+[[ $($D ipc bar sys | jq .open) == false ]] || fail "overview did not close"
+
 # Review Focus 3: a 200-char title must not reach the right-hand segments.
 long=$(printf 'very-long-window-title-%.0s' {1..9})
 nested setsid kitty --class t2long --title "$long" -e sleep 30 >/dev/null 2>&1 &

@@ -43,6 +43,17 @@ const cases = [
   ["$AAPL", "stock"],
   ["nvda stock", "stock"],
   ["time in tokyo", "time"],
+  // currency: pairs without an amount, no "to", names and symbols
+  ["usd to yen", "qalc", "¥"],
+  ["usd in jpy", "qalc", "¥"],
+  ["100 usd jpy", "qalc", "¥"],
+  ["100 dollars in yen", "qalc", "¥"],
+  ["5000 yen to usd", "qalc", "$"],
+  ["50 eur to gbp", "qalc", ""],
+  ["100000 won to usd", "qalc", "$"],
+  // data units are case-folded (qalc reads "gb" as gram·barn), squared units written as m2
+  ["1 gb to mib", "qalc", "953.6743164 MiB"],
+  ["1 acre to m2", "qalc", "4046.856422 m²"],
   // must stay out of app search
   ["firefox", null], ["7zip", null], ["2048", null], ["steam", null], ["code", null], ["5 +", null],
   ["foo bar 2 baz", "qalc", "REJECT"],
@@ -78,6 +89,27 @@ for (const { input, kind, want, r } of rows) {
   }
   if (!ok) fail++;
   console.log(`${ok ? "ok  " : "FAIL"} ${input.padEnd(26)} ${detail}`);
+}
+// parseAll: a bare amount with a currency or unit fans out to the usual targets (Raycast-style).
+{
+  const T = ["USD", "EUR", "JPY", "GBP"];
+  const exprs = q => (P.parseAll ? P.parseAll(q, now, T) : []).map(r => r.expr);
+  const check = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++;
+    console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`); };
+  check("100 usd fans out to the other currencies", exprs("100 usd"), ["100 USD to -EUR", "100 USD to -JPY", "100 USD to -GBP"]);
+  check("¥5000 fans out from JPY", exprs("¥5000"), ["5000 JPY to -USD", "5000 JPY to -EUR", "5000 JPY to -GBP"]);
+  check("100 dollars", exprs("100 dollars")[0], "100 USD to -EUR");
+  check("10 km to miles", exprs("10 km"), ["10 km to -mi"]);
+  check("70 kg to pounds", exprs("70 kg"), ["70 kg to -lb"]);
+  check("6 ft to metres", exprs("6 ft"), ["6 ft to -m"]);
+  check("a full query stays one answer", exprs("5 km to miles"), ["5 km to -miles"]);
+  check("non-maths stays empty", exprs("firefox"), []);
+  check("plain maths stays one", exprs("3 x 4"), ["3 × 4"]);
+}
+{
+  const ok = P.tidyResult("CNY 666.5716") === "CNY 666.57";
+  if (!ok) fail++;
+  console.log(`${ok ? "ok  " : "FAIL"} money with an ISO code rounds to cents: ${P.tidyResult("CNY 666.5716")}`);
 }
 if (fail) { console.log(`calcparse.test: ${fail} failed`); process.exit(1); }
 done("calcparse.test");

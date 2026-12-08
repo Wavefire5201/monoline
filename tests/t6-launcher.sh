@@ -110,6 +110,24 @@ echo "search per keystroke: median $med ms, max $max ms"
 $D type -k Escape
 waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
 
+# Help: "?" lists the keys, clipboard shortcuts, glyphs and bar segments; typing filters it; ^/ toggles it.
+L toggle
+waitfor '[[ $(L isOpen) == true && $(L settled) == true ]]' "launcher did not reopen for help"
+$D type '?'
+waitfor '[[ $(L mode) == help ]]' "? did not open help (mode '$(L mode)')"
+h=$(L results)
+for want in "paste" "pin / unpin" "delete from history" "calculator answer" "system overview"; do
+  [[ $h == *"$want"* ]] || fail "help lacks '$want'"
+done
+$D type 'pin'
+waitfor '[[ $(L results | head -1) == "pin / unpin"* ]]' "help filter: $(L results | head -2 | tr '\n' '|')"
+$D type -M ctrl / -m ctrl
+waitfor '[[ $(L mode) == "" ]]' "^/ did not leave help"
+$D type -M ctrl / -m ctrl
+waitfor '[[ $(L mode) == help ]]' "^/ did not open help"
+$D type -k Escape
+waitfor '[[ $(L isOpen) == false ]]' "Esc did not close help"
+
 # Arrow keys move the selection; Tab cycles modes.
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
