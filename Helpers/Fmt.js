@@ -7,10 +7,13 @@ function spark(values) {
   return (values || []).map(v => LEVELS[Math.round(Math.max(0, Math.min(100, v)) / 100 * (LEVELS.length - 1))]).join("");
 }
 
-// frac 0–1 → filled/empty block strings of total `width`
+const EIGHTHS = " ▏▎▍▌▋▊▉";
+
+// frac 0–1 → filled/empty block strings of total `width`, to an eighth of a cell
 function meter(frac, width) {
-  const on = Math.round(Math.max(0, Math.min(1, frac)) * width);
-  return { on: "█".repeat(on), off: "░".repeat(width - on) };
+  const e = Math.round(Math.max(0, Math.min(1, frac)) * width * 8);
+  const full = Math.floor(e / 8), part = e % 8;
+  return { on: "█".repeat(full) + (part ? EIGHTHS[part] : ""), off: "░".repeat(width - full - (part ? 1 : 0)) };
 }
 
 function elide(s, n) {
@@ -27,4 +30,38 @@ function pad2(n) { return String(n).padStart(2, "0"); }
 
 function clock(d) {
   return `${DAYS[d.getDay()]} ${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+var MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september",
+              "october", "november", "december"];
+
+function monthName(y, m) { return MONTHS[m] + " " + y; }
+
+// ISO 8601 week: the week with the year's first Thursday is week 1.
+function isoWeek(d) {
+  var t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  t.setDate(t.getDate() + 3 - (t.getDay() + 6) % 7);  // Thursday of this week
+  var jan4 = new Date(t.getFullYear(), 0, 4);
+  return 1 + Math.round(((t - jan4) / 86400000 - 3 + (jan4.getDay() + 6) % 7) / 7);
+}
+
+function dayOfYear(d) {
+  return Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 86400000) + 1;
+}
+
+// 6 rows of {week, days: [{d, off, y, m}]}, Monday first; off is -1/0/1 for the previous/this/next month.
+function monthGrid(y, m) {
+  var first = new Date(y, m, 1);
+  var start = new Date(y, m, 1 - (first.getDay() + 6) % 7);
+  var rows = [];
+  for (var r = 0; r < 6; r++) {
+    var days = [];
+    for (var c = 0; c < 7; c++) {
+      var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + r * 7 + c);
+      var off = d.getFullYear() * 12 + d.getMonth() - (y * 12 + m);
+      days.push({ d: d.getDate(), off: off, y: d.getFullYear(), m: d.getMonth() });
+    }
+    rows.push({ week: isoWeek(new Date(days[0].y, days[0].m, days[0].d)), days: days });
+  }
+  return rows;
 }

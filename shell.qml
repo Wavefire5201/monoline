@@ -1,12 +1,14 @@
 //@ pragma UseQApplication
 // Software Qt Quick: no GPU context per window. Saves ~50 MB per bar; the flat hairline look needs no shaders.
 //@ pragma Env QT_QUICK_BACKEND=software
+//@ pragma Env QSG_RENDER_LOOP=threaded
 // Non-incremental JS GC: the incremental one (Qt 6.8+ default) let the heap grow to 50-110 MB while
 // typing in the launcher and never returned it; full collections of a ~4 MB heap take milliseconds.
 //@ pragma Env QV4_GC_TIMELIMIT=0
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.Theme
 import qs.Services
 import qs.Bar
@@ -26,27 +28,48 @@ ShellRoot {
   LazyLoader {
     id: launcherWin
     property string pendingMode: ""
+    property real openedAt: 0  // test hook: when the last open was asked for
+    property int openMs: -1    // and how long until its first frame
+    property bool shown: false
     active: false
+    function show(mode: string): void {
+      pendingMode = mode;
+      openedAt = Date.now();
+      shown = true;
+      if (item) item.show(mode); else active = true;
+    }
     Launcher {
-      onDismissed: launcherWin.active = false
-      Component.onCompleted: model.mode = launcherWin.pendingMode
+      shown: launcherWin.shown
+      onDismissed: launcherWin.shown = false
+      onFirstFrame: launcherWin.openMs = Date.now() - launcherWin.openedAt
+      Component.onCompleted: show(launcherWin.pendingMode)
     }
   }
 
+  // Keybinds without a process spawn (~20 ms each): Hyprland sends these straight here.
+  //   hl.bind("SUPER + space", hl.dsp.global("hairline:launcher"))   and clipboard, emoji, history
+  GlobalShortcut { appid: "hairline"; name: "launcher"; description: "Toggle the launcher"; onPressed: launcherIpc.toggle() }
+  GlobalShortcut { appid: "hairline"; name: "clipboard"; description: "Clipboard history"; onPressed: launcherIpc.open("clip") }
+  GlobalShortcut { appid: "hairline"; name: "emoji"; description: "Emoji picker"; onPressed: launcherIpc.open("emoji") }
+  GlobalShortcut { appid: "hairline"; name: "history"; description: "Notification history"; onPressed: Notifs.historyOpen = !Notifs.historyOpen }
+
   IpcHandler {
+    id: launcherIpc
     target: "launcher"
-    function toggle(): void { launcherWin.pendingMode = ""; launcherWin.active = !launcherWin.active; }
+    function toggle(): void { if (launcherWin.shown) launcherWin.shown = false; else launcherWin.show(""); }
+    function openMs(): int { return launcherWin.openMs; }
     // mode: "" (everything), "apps", "clip", "emoji", "calc"
     function open(mode: string): void {
-      launcherWin.pendingMode = mode;
-      if (launcherWin.item) launcherWin.item.model.mode = mode; else launcherWin.active = true;
+      if (launcherWin.shown) launcherWin.item.model.mode = mode; else launcherWin.show(mode);
     }
-    function close(): void { launcherWin.active = false; }
+    function close(): void { launcherWin.shown = false; }
     // Introspection for tests.
-    function isOpen(): bool { return !!launcherWin.item?.visible; }
+    function isOpen(): bool { return launcherWin.shown && !!launcherWin.item?.visible; }
     function query(): string { return launcherWin.item?.model.query ?? ""; }
     function results(): string { return (launcherWin.item?.model.items ?? []).map(i => i.title).join("\n"); }
     function selected(): int { return launcherWin.item?.model.selected ?? -1; }
+    function scroll(notches: int): void { launcherWin.item?.scroll(notches); }
+    function listY(): int { return launcherWin.item?.listY() ?? -1; }
     function actionsOpen(): bool { return launcherWin.item?.model.actionsOpen ?? false; }
     function previewFits(): bool { return launcherWin.item?.previewFits() ?? true; }
     function mode(): string { return launcherWin.item?.model.mode ?? ""; }
@@ -117,5 +140,13 @@ ShellRoot {
       return JSON.stringify({ titleRight: Math.round(b.title.x + b.title.width), rightLeft: Math.round(b.rightGroup.x),
                                titleTextWidth: Math.round(b.title.textWidth) });
     }
+    function tray(): string { return JSON.stringify(bars.instances[0]?.tray.state() ?? {}); }
+    function trayToggle(): void { bars.instances[0]?.tray.toggle(); }
+    function calendarToggle(): void { bars.instances[0]?.clock.calendar.toggle(); }
+    function calendar(): string {
+      const c = bars.instances[0]?.clock.calendar;
+      return JSON.stringify({ open: c?.open ?? false, visible: c?.visible ?? false, month: c?.month ?? -1, year: c?.year ?? -1 });
+    }
+    function calendarShift(n: int): void { bars.instances[0]?.clock.calendar.shift(n); }
   }
 }

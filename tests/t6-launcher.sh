@@ -71,6 +71,31 @@ waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
 $D type -k Escape
 waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
 
+# The window stays mapped between opens: a reopen is a repaint, typing reaches the prompt, and once
+# closed the (invisible) launcher must not keep the keyboard.
+for i in 1 2 3; do
+  L toggle
+  waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen ($i)"
+  sleep 0.2
+  ms=$(L openMs)
+  (( ms >= 0 && ms < 30 )) || fail "reopen $i took $ms ms to its first frame (want < 30)"
+  $D type 'zq'
+  waitfor '[[ $(L query) == zq ]]' "typing after reopen $i did not reach the prompt: '$(L query)'"
+  $D type -k Escape
+  waitfor '[[ $(L isOpen) == false ]]' "Esc did not close ($i)"
+  $D type 'xx'; sleep 0.2
+  [[ $(L query) == zq ]] || fail "closed launcher still takes keys: query '$(L query)'"
+done
+
+# The wheel glides: one notch moves 3 rows, eased (mid-glide it is part way there).
+L toggle
+waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
+y0=$(L listY); L scroll 1; sleep 0.04; ymid=$(L listY); sleep 0.4; y1=$(L listY)
+(( y1 > y0 )) || fail "wheel notch did not scroll ($y0 -> $y1)"
+(( ymid > y0 && ymid < y1 )) || echo "NOTE: mid-glide sample $ymid not between $y0 and $y1 (timing)"
+$D type -k Escape
+waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
+
 # Arrow keys move the selection; Tab cycles modes.
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Try hairline on the live desktop in place of noctalia, then go back. Hyprland config is untouched.
 #   scripts/try.sh on    stop noctalia; start hairline and the cliphist watchers; bind Super+Space/V/./N
+#   scripts/try.sh restart  restart hairline (picks up startup settings such as the render loop); rebind
 #   scripts/try.sh off   stop hairline; reload Hyprland (drops the temporary binds); start noctalia
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -25,11 +26,30 @@ stop_pids() {
 }
 # Start through Hyprland so the process gets the session env and outlives this shell.
 hl_exec() { hyprctl dispatch "hl.dsp.exec_cmd(\"$1\")" >/dev/null; }
+# Temporary binds to hairline's global shortcuts (no process per keypress). Hyprland drops them on any
+# config reload, and adding twice doubles them, so add only while Super+Space has just the config's bind.
+bind_ours() {
+  local n; n=$(hyprctl binds -j | jq '[.[] | select(.key == "space" and .modmask == 64)] | length')
+  (( n < 2 )) || return 0
+  hyprctl eval "
+    hl.bind('SUPER + space', hl.dsp.global('hairline:launcher'))
+    hl.bind('SUPER + V', hl.dsp.global('hairline:clipboard'))
+    hl.bind('SUPER + period', hl.dsp.global('hairline:emoji'))
+    hl.bind('SUPER + N', hl.dsp.global('hairline:history'))" >/dev/null
+}
+start_hairline() {
+  hl_exec "sh -c 'exec qs -p $ROOT --allow-duplicate >$STATE/qs.log 2>&1'"
+  for _ in $(seq 1 30); do [[ -n $(hairline) ]] && break; sleep 0.2; done
+  [[ -n $(hairline) ]] || { echo "hairline did not start; see $STATE/qs.log"; exit 1; }
+  bind_ours
+}
+# --allow-duplicate: a nested test instance of the same config would otherwise block the live one.
+hairline() { live_qs -p "$ROOT" --allow-duplicate; live_qs -p "$ROOT"; }
 watchers() { pgrep -f 'wl-paste --type (text|image) --watch cliphist stor[e]' || true; }
 
 case ${1:-} in
   on)
-    [[ -z $(live_qs -p "$ROOT") ]] || { echo "hairline already running"; exit 0; }
+    [[ -z $(hairline) ]] || { bind_ours; echo "hairline already running (binds checked)"; exit 0; }
     stop_pids $(live_qs -c noctalia-shell)
     sleep 0.5
     # noctalia ran the cliphist watchers as its children; hairline doesn't, so run them here.
@@ -38,19 +58,17 @@ case ${1:-} in
       hl_exec "wl-paste --type image --watch cliphist store"
       sleep 0.3; watchers > "$STATE/watchers.pids"
     fi
-    hl_exec "sh -c 'exec qs -p $ROOT >$STATE/qs.log 2>&1'"
-    ipc="qs -p $ROOT ipc call"
-    hyprctl eval "
-      hl.bind('SUPER + space', hl.dsp.exec_cmd('$ipc launcher toggle'))
-      hl.bind('SUPER + V', hl.dsp.exec_cmd('$ipc launcher open clip'))
-      hl.bind('SUPER + period', hl.dsp.exec_cmd('$ipc launcher open emoji'))
-      hl.bind('SUPER + N', hl.dsp.exec_cmd('$ipc notifications toggleHistory'))" >/dev/null
-    for _ in $(seq 1 30); do [[ -n $(live_qs -p "$ROOT") ]] && break; sleep 0.2; done
-    [[ -n $(live_qs -p "$ROOT") ]] || { echo "hairline did not start; see $STATE/qs.log"; exit 1; }
-    echo "hairline on (pid $(live_qs -p "$ROOT")). Back to noctalia: scripts/try.sh off"
+    start_hairline
+    echo "hairline on (pid $(hairline)). Back to noctalia: scripts/try.sh off"
+    ;;
+  restart)
+    [[ -n $(hairline) ]] || { echo "hairline is not running; use: scripts/try.sh on"; exit 1; }
+    stop_pids $(hairline)
+    start_hairline
+    echo "hairline restarted (pid $(hairline))"
     ;;
   off)
-    stop_pids $(live_qs -p "$ROOT")
+    stop_pids $(hairline)
     # noctalia starts its own watchers; ours (or ones orphaned when noctalia stopped) would double up.
     [[ -n $(live_qs -c noctalia-shell) ]] || stop_pids $(watchers)
     rm -f "$STATE/watchers.pids"
@@ -59,5 +77,5 @@ case ${1:-} in
     for _ in $(seq 1 30); do [[ -n $(live_qs -c noctalia-shell) ]] && break; sleep 0.2; done
     [[ -n $(live_qs -c noctalia-shell) ]] && echo "noctalia back" || { echo "noctalia did not start"; exit 1; }
     ;;
-  *) sed -n '2,4p' "$0"; exit 2 ;;
+  *) sed -n '2,5p' "$0"; exit 2 ;;
 esac

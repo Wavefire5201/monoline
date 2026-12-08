@@ -4,14 +4,47 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Services
 
-// The launcher window, created on open and destroyed on close (shell.qml's LazyLoader), so it costs
-// nothing while hidden. Sized to its look, not full-screen: a transparent full-screen surface would
-// cost ~14 MB per buffer. A click elsewhere closes it.
+// The launcher window. Created on first open (shell.qml's LazyLoader), then kept mapped: closed, it draws
+// nothing, takes no input and no keyboard, so opening is a 1 ms repaint. (Unmapping and remapping costs
+// ~25 ms with the threaded render loop.) qalc still stops on close (model.end()). Sized to its look, not
+// full-screen: a transparent full-screen surface would cost ~14 MB per buffer. A click elsewhere closes it.
 PanelWindow {
   id: root
   property alias model: model
+  property bool shown: false
   readonly property string look: Settings.launcherLook === "palette" ? "palette" : "fzf"
   signal dismissed()
+  signal firstFrame()
+  property bool framed: true
+  function show(mode: string): void {
+    framed = false;
+    model.begin(mode);
+    view.item?.input.forceActiveFocus();
+  }
+
+  // Keyboard handoff, one step per committed frame. Closed: None, so the invisible surface holds no
+  // keyboard. Hyprland ignores None → Exclusive on a mapped surface, and takes None → OnDemand → Exclusive
+  // only if each lands in its own commit; the click-outside grab is armed last, because Hyprland clears a
+  // grab that is live while focus moves.
+  // step: 0 closed, 1 OnDemand committed?, 2 Exclusive committed?, 3 settled
+  property int step: 3
+  property bool settled: step === 3 && shown
+  property int kb: WlrKeyboardFocus.Exclusive
+  property bool nudge: false  // flipped to force one more frame (and commit)
+  onShownChanged: {
+    if (shown) { kb = WlrKeyboardFocus.OnDemand; step = 1; }
+    else { step = 3; kb = WlrKeyboardFocus.None; model.end(); }
+  }
+  Connections {
+    target: root.contentItem.Window.window
+    function onFrameSwapped() {
+      if (!root.framed) { root.framed = true; root.firstFrame(); }
+      if (root.step === 1) { root.kb = WlrKeyboardFocus.Exclusive; root.step = 2; root.nudge = !root.nudge; }
+      else if (root.step === 2) root.step = 3;
+    }
+  }
+  function scroll(notches: int): void { view.item?.wheel.notch(-120 * notches); }
+  function listY(): int { return Math.round(view.item?.list.contentY ?? 0); }
   function previewFits(): bool { return view.item?.preview?.fits() ?? true; }
 
   screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
@@ -23,7 +56,9 @@ PanelWindow {
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.namespace: "hairline-launcher"
   WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+  WlrLayershell.keyboardFocus: kb  // see the handoff above
+  mask: shown ? null : noInput
+  Region { id: noInput }
 
   function close(): void { root.dismissed(); }
   function activate(): void { if (model.activate()) root.close(); }
@@ -45,14 +80,16 @@ PanelWindow {
 
   HyprlandFocusGrab {
     windows: [root]
-    active: root.visible
+    active: root.shown && root.settled
     onCleared: root.close()
   }
 
   Model { id: model }
 
+  Rectangle { width: 1; height: 1; color: root.nudge ? "#01000000" : "#02000000" }  // see `nudge`
   Loader {
     id: view
+    visible: root.shown
     sourceComponent: root.look === "palette" ? palette : fzf
     onLoaded: item.input.forceActiveFocus()
   }

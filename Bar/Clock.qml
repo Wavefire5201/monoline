@@ -4,10 +4,15 @@ import qs.Theme
 import qs.Widgets
 import "../Helpers/Fmt.js" as Fmt
 
-// "mon 07 19:52" — date fg, time green.
+// "mon 07 19:52" — date fg, time green. Click for the month calendar.
 Seg {
   id: seg
+  required property var barWindow
+  readonly property alias calendar: cal
   lineLeft: true
+  interactive: true
+  onClicked: cal.toggle()
+  Calendar { id: cal; barWindow: seg.barWindow; anchorItem: seg }
   SystemClock { id: clock; precision: SystemClock.Minutes }
   readonly property string s: Fmt.clock(clock.date)
   T { text: seg.s.slice(0, 7) }

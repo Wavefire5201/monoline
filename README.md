@@ -3,8 +3,11 @@
 A small Quickshell desktop shell for Hyprland in a terminal-like look: Everforest colours, square corners,
 1px hairlines, monospace everywhere. One process: bar, notifications, OSD and launcher.
 
-- **Bar:** workspaces, media, window title, tray, privacy (mic / camera / screen share), AI usage, CPU / RAM,
-  volume, coffee (idle inhibit), notification count, clock.
+- **Bar** (bottom edge): workspaces, media, window title, tray, privacy (mic / camera / screen share), AI
+  usage, CPU / RAM, volume, coffee (idle inhibit), notification count, clock.
+  - The tray folds into dots; hover or click to open it (a click pins it open).
+  - Clicking the clock opens a calendar. Arrows, PgUp/PgDn or the wheel change month; `t` goes back to
+    today.
 - **Notifications:** daemon, toasts with keyed actions, history (`c` clear, `n` do not disturb).
 - **OSD:** volume and mic, on any change of the default sink or source.
 - **Launcher:** two looks (`fzf`, `palette`).
@@ -16,7 +19,7 @@ A small Quickshell desktop shell for Hyprland in a terminal-like look: Everfores
 ## Run
 
     qs -p ~/development/hairline          # live
-    scripts/try.sh on | off               # swap noctalia out for hairline on the live desktop, and back
+    scripts/try.sh on | restart | off     # swap noctalia out for hairline on the live desktop, and back
     scripts/dev-nested.sh start           # nested Hyprland on workspace 10 (development)
     scripts/dev-nested.sh run [--dbus]    # hairline inside it; --dbus also runs the notification daemon
 
@@ -39,19 +42,28 @@ Needs: Quickshell (noctalia-qs 0.0.12 on Qt 6.12), python3, `rsvg-convert`, Imag
 | `Tab` / `Shift+Tab` | next / previous mode (run → apps → clipboard → emoji) |
 | `Esc` | close (or close the actions list) |
 
+## Keybinds
+
+hairline registers Hyprland global shortcuts, which work without starting a process per keypress:
+
+    hl.bind("SUPER + space", hl.dsp.global("hairline:launcher"))
+    hl.bind("SUPER + V", hl.dsp.global("hairline:clipboard"))
+    hl.bind("SUPER + period", hl.dsp.global("hairline:emoji"))
+    hl.bind("SUPER + N", hl.dsp.global("hairline:history"))
+
 ## IPC
 
     qs -p ~/development/hairline ipc call <target> <function> [arg]
 
 | Target | Functions |
 |---|---|
-| `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `isOpen`, `query`, `results`, `selected`, `mode`, `look`, `actionsOpen`, `previewFits` |
+| `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `isOpen`, `query`, `results`, `selected`, `mode`, `look`, `actionsOpen`, `previewFits`, `openMs`, `scroll <notches>`, `listY` |
 | `notifications` | `toggleHistory`, `clear`, `toggleDnd`, `dnd`, `count`, `toasts`, `toastsVisible`, `invokeToast <key>`, `historyOpen` |
 | `settings` | `setFont <id>`, `getFont`, `cycleFont`, `listFonts`, `activeFamily`, `setLauncherLook fzf\|palette`, `getLauncherLook` |
 | `osd` | `flash vol\|mic`, `visible`, `text` |
 | `coffee` | `toggle`, `get` |
 | `privacy` | `mic`, `cam`, `screen` |
-| `bar` | `segments`, `titleText`, `layout` |
+| `bar` | `segments`, `titleText`, `layout`, `tray`, `trayToggle`, `calendar`, `calendarToggle`, `calendarShift <n>` |
 | `wm` | `focus <workspace>` |
 
 Fonts: `iosevka` (default), `commit`, `paper`, `jetbrains`, `geist`, `sfmono`, `monaspace`, `martian`, `plex`,
@@ -61,30 +73,30 @@ Fonts: `iosevka` (default), `commit`, `paper`, `jetbrains`, `geist`, `sfmono`, `
 
 Measured with `scripts/measure-ram.sh` in the nested session (bar, notifications and OSD running; real
 clipboard history of ~600 entries). The script prints USS (private), PSS and the JS GC heap. These are
-three runs from 2026-12-07; noctalia v4 on the same machine is ~520 MB PSS.
+three runs from 2026-12-07, after the launcher started staying mapped; noctalia v4 on the same machine is
+~520 MB PSS.
 
 | State | USS | PSS |
 |---|---|---|
-| idle | 70–77 MB | 89–95 MB |
-| after 5 app searches | 89–95 MB | 109–116 MB |
-| after 3 clipboard opens | 94–126 MB | 115–148 MB |
-| after emoji and calculator use too | 100–131 MB | 120–152 MB |
+| idle | 46–75 MB | 64–93 MB |
+| after 5 app searches | 69–106 MB | 91–128 MB |
+| after 3 clipboard opens | 106–124 MB | 129–148 MB |
+| after emoji and calculator use too | 98–125 MB | 121–150 MB |
+| 30 s later | 87–129 MB | 107–153 MB |
 
-- **Idle is under the 100 MB goal.** App searches usually stay under it too.
-- **The JS heap stays at about 4 MB.** `shell.qml` turns off Qt's incremental JS garbage collector
+- **Idle is under the 100 MB goal.** After launcher use it is around or over it.
+- **The JS heap stays at about 4–6 MB.** `shell.qml` turns off Qt's incremental JS garbage collector
   (`QV4_GC_TIMELIMIT=0`). With it on, the launcher pushed the JS heap to 50–110 MB, which Qt never gives
   back. `tests/t6-launcher.sh` fails if the heap goes above 20 MB.
-- **What goes over, and why:** in about two of three runs, the first clipboard open adds one ~28 MB
-  anonymous block. Its pages are all zeros but have been written to.
-  - It does not grow with more opens.
-  - It is not window buffers. The surfaces are 2560×29 and 920×440.
-  - It is not the link-card images (the largest decodes to 7 MB), not emoji glyphs, and not the
-    card-arrival refreshes.
-  - The cause is still open. `QT_QUICK_BACKEND=software` keeps every window out of the GPU
-    (about 50 MB saved per window), at the cost of shader effects.
-- **The launcher's memory lives only while it is open:** the window, the clipboard list, the calculator
-  (`qalc` runs only while the launcher is open) and the emoji data. Qt keeps compiled types and some
-  caches after it closes.
+- **The launcher stays mapped after its first open**, so later opens take 2–13 ms to the first frame
+  instead of ~45 ms. Closed, it draws nothing and takes no input or keyboard. Its window, clipboard list
+  and emoji data stay in memory; `qalc` still runs only while it is open.
+- **Frame rate:** `QSG_RENDER_LOOP=threaded` paces frames to the display (165 fps at 165 Hz, 240 at
+  240 Hz). The basic loop managed ~107 fps at 165 Hz. It is a startup setting: restart to pick it up.
+- **Still unexplained:** in some runs the first clipboard open adds one ~28 MB anonymous block of
+  written zero pages. It does not grow with more opens, and it is not window buffers, link-card images
+  or emoji glyphs. `QT_QUICK_BACKEND=software` keeps every window out of the GPU (about 50 MB saved per
+  window), at the cost of shader effects.
 
 ## Switching over from noctalia (not done yet)
 

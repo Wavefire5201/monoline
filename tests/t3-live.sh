@@ -25,7 +25,8 @@ for _ in $(seq 1 60); do [[ $(seg ai) == true ]] && break; sleep 0.5; done
 [[ $(seg ai) == true ]] || fail "ai usage never appeared"
 wav=$PWD/.dev/t3.wav
 pw-record -P '{ application.name = "hairline-test" }' "$wav" & rec=$!
-for _ in $(seq 1 30); do [[ $(seg privacy) == true ]] && break; sleep 0.25; done
+# Wait for this stream, not just any: another app may already be recording.
+for _ in $(seq 1 30); do $D ipc privacy mic | grep -q hairline-test && break; sleep 0.25; done
 [[ $(seg privacy) == true ]] || { kill $rec; fail "privacy did not show a recording stream"; }
 $D ipc privacy mic | grep -q hairline-test || { kill $rec; fail "mic app list lacks hairline-test"; }
 kill $rec; wait $rec 2>/dev/null || true; rm -f "$wav"

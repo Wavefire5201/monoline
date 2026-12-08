@@ -28,11 +28,12 @@ Scope {
   // whole query per entry (259× on open, ~130 MB of garbage). Refresh explicitly, debounce the rest.
   property var items: []
 
-  // keep: a background refresh (link cards, thumbnails, icons landing) leaves the selection on the
-  // same item; a new query or mode starts at the top.
+  // keep: a background refresh (link cards, thumbnails, icons landing) leaves a selection you moved (or
+  // opened ^k on) on the same item; an untouched one stays on the top row, so an entry arriving there
+  // is selected. A new query or mode starts at the top.
   function refresh(keep: bool): void {
     const q = model.query.trim();
-    const keepId = keep ? model.current?.id : undefined;
+    const keepId = keep && (model.selected > 0 || model.actionsOpen) ? model.current?.id : undefined;
     let next;
     switch (model.mode) {
     case "":
@@ -104,5 +105,14 @@ Scope {
     target: LinkPreview
     function onRevisionChanged() { if (model.mode === "clip" || model.query) cards.restart(); }
   }
-  Component.onCompleted: { clip.refresh(); refresh(); }
+  // The launcher window outlives a close (reopening is then instant); each open starts fresh.
+  function begin(m: string): void {
+    actionsOpen = false;
+    query = "";
+    mode = m;
+    selected = 0;
+    clip.refresh();
+    refresh();
+  }
+  function end(): void { calc.stop(); actionsOpen = false; }
 }

@@ -7,7 +7,7 @@ import "../Helpers/CalcParse.js" as CalcParse
 //  qalc    one `qalc -f -` started on the first maths query (~0.5 s), then ~1 ms per answer
 //  time    `date` with TZ from `timedatectl list-timezones`
 //  crypto  CoinGecko simple price, stock: Yahoo Finance chart meta (no keys; one minute cache)
-// Not a singleton: the launcher creates one per open, so qalc lives only while the launcher is open.
+// Not a singleton: one per launcher. qalc runs only while the launcher is shown (stop() on close).
 // Results: {title, sub, copy, failed?} or null when there is nothing worth showing.
 Scope {
   id: root
@@ -77,6 +77,8 @@ Scope {
       head.lines.push(line.trim());
     }
   }
+
+  function stop(): void { qalc.running = false; }
 
   Process {
     id: qalc

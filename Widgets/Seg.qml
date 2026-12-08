@@ -28,11 +28,13 @@ Item {
   Rectangle { visible: seg.lineLeft; width: 1; height: parent.height; color: Theme.line2 }
   Rectangle { visible: seg.lineRight; anchors.right: parent.right; width: 1; height: parent.height; color: Theme.line2 }
 
+  // Children are text runs and icon rows of different heights: centre each one on the bar.
   Row {
     id: row
     x: seg.padL
     height: parent.height
     spacing: 0
+    onChildrenChanged: { for (const c of children) c.anchors.verticalCenter = row.verticalCenter; }
   }
 
   MouseArea {
@@ -43,6 +45,12 @@ Item {
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     cursorShape: Qt.PointingHandCursor
     onClicked: e => seg.clicked(e)
-    onWheel: w => seg.scrolled(w.angleDelta.y > 0 ? 1 : -1)
+    // One step per 120 units (a classic notch); hi-res wheels send several smaller events per notch.
+    property real acc: 0
+    onWheel: w => {
+      acc += w.angleDelta.y;
+      const n = acc > 0 ? Math.floor(acc / 120) : Math.ceil(acc / 120);
+      if (n !== 0) { acc -= n * 120; seg.scrolled(n); }
+    }
   }
 }

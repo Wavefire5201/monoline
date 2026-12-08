@@ -13,7 +13,7 @@ PanelWindow {
   screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
   anchors { top: true; right: true }
   margins { top: 10; right: 10 }
-  implicitWidth: 380
+  implicitWidth: Theme.px(380)
   implicitHeight: Math.max(1, col.implicitHeight)
   visible: shown.count > 0 && !Notifs.historyOpen
   color: "transparent"
@@ -53,7 +53,7 @@ PanelWindow {
   Column {
     id: col
     width: parent.width
-    spacing: 8
+    spacing: Theme.px(8)
     Repeater {
       id: rep
       model: shown

@@ -6,7 +6,7 @@ import qs.Widgets
 // " 1  [2]  3 " — active is a green block, occupied is fg, empty is dim.
 Seg {
   lineRight: true
-  padL: 0
+  padL: Theme.pad  // same air as the clock on the right end
   padR: 0
 
   Repeater {
@@ -22,7 +22,7 @@ Seg {
       Rectangle {
         anchors.centerIn: parent
         width: parent.width
-        height: 18
+        height: Theme.barHeight - 10  // even margins above and below
         color: ws.active ? Theme.green : (hover.containsMouse ? Theme.sel : "transparent")
         Behavior on color { ColorAnimation { duration: Theme.anim } }
       }

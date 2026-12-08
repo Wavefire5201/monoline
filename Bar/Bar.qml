@@ -5,20 +5,22 @@ import qs.Theme
 import qs.Services
 import qs.Widgets
 
-// Full-width top bar: left group, centred title, right group, 1px hairline underneath.
+// Full-width bottom bar: left group, centred title, right group, 1px hairline on top.
 PanelWindow {
   id: bar
 
   required property var modelData
   screen: modelData
 
-  anchors { top: true; left: true; right: true }
+  anchors { bottom: true; left: true; right: true }
   implicitHeight: Theme.barHeight + 1
   color: Theme.bg
   WlrLayershell.namespace: "hairline-bar"
   WlrLayershell.layer: WlrLayer.Top
 
   readonly property alias title: title
+  readonly property alias tray: tray
+  readonly property alias clock: clock
   readonly property alias rightGroup: right
   readonly property var segments: ({ media: media.visible, tray: tray.visible, privacy: privacy.visible,
                                       ai: ai.visible, notif: notif.visible })
@@ -26,8 +28,16 @@ PanelWindow {
 
   IdleInhibitor { window: bar; enabled: Settings.coffee }
 
+  // Top hairline, under the content so the tray sweep can light it.
+  Rectangle {
+    width: parent.width
+    height: 1
+    color: Theme.line
+  }
+
   Item {
     id: content
+    y: 1
     width: parent.width
     height: Theme.barHeight
 
@@ -56,14 +66,8 @@ PanelWindow {
       Volume {}
       Coffee {}
       NotifSeg { id: notif; onOpenHistory: bar.openHistory() }
-      Clock {}
+      Clock { id: clock; barWindow: bar }
     }
   }
 
-  Rectangle {
-    anchors.bottom: parent.bottom
-    width: parent.width
-    height: 1
-    color: Theme.line
-  }
 }

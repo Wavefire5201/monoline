@@ -48,22 +48,22 @@ HBox {
 
   Row {
     width: parent.width
-    spacing: 10
+    spacing: Theme.px(10)
 
     Image {
       id: img
       visible: status === Image.Ready
       source: Notifs.imageSource(card.n)
       width: visible ? 40 : 0
-      height: 40
-      sourceSize { width: 80; height: 80 }
+      height: Theme.px(40)
+      sourceSize { width: Theme.px(80); height: Theme.px(80) }
       fillMode: Image.PreserveAspectCrop
       asynchronous: true
     }
 
     Column {
       width: parent.width - (img.visible ? img.width + 10 : 0)
-      spacing: 6
+      spacing: Theme.px(6)
 
       Text {
         width: parent.width
@@ -90,7 +90,7 @@ HBox {
       }
 
       Row {
-        spacing: 14
+        spacing: Theme.px(14)
         Repeater {
           model: card.keyed.concat([{ key: "d", label: "dismiss" }])
           delegate: T {

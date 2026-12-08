@@ -6,19 +6,19 @@ import qs.Theme
 import qs.Services
 import qs.Widgets
 
-// Notification history, under the bar on the right. Esc or a click elsewhere closes;
+// Notification history, standing on the bar on the right (its bottom border lies on the bar hairline). Esc or a click elsewhere closes;
 // [c] clears, [n] toggles do-not-disturb.
 PanelWindow {
   id: root
   readonly property bool open: Notifs.historyOpen
   screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
-  anchors { top: true; right: true }
-  margins { top: 10; right: 10 }
-  implicitWidth: 420
+  anchors { bottom: true; right: true }
+  margins { bottom: -1; right: Theme.pad }  // -1: overlap the bar's top hairline, as the calendar does
+  implicitWidth: Theme.px(420)
   implicitHeight: box.implicitHeight
   visible: open
   color: "transparent"
-  exclusionMode: ExclusionMode.Normal  // sit below the bar
+  exclusionMode: ExclusionMode.Normal  // stand on the bar
   WlrLayershell.namespace: "hairline-history"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -46,10 +46,10 @@ PanelWindow {
 
     Column {
       width: parent.width
-      spacing: 10
+      spacing: Theme.px(10)
 
       Row {
-        spacing: 14
+        spacing: Theme.px(14)
         T {
           text: "[c] clear"
           color: clr.containsMouse ? Theme.fg : Theme.dim
@@ -74,7 +74,7 @@ PanelWindow {
         height: Math.min(contentHeight, (root.screen?.height ?? 1440) * 0.7)
         visible: count > 0
         clip: true
-        spacing: 12
+        spacing: Theme.px(12)
         boundsBehavior: Flickable.StopAtBounds
         model: Notifs.list
         delegate: NotifCard {

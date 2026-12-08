@@ -16,8 +16,33 @@ $D ipc wm focus 3; sleep 0.4
 $D ipc wm focus 1; sleep 0.4
 
 $D shot .dev/t2.png
-line=$(magick .dev/t2.png -format '%[hex:p{1300,28}]' info:)
-[[ ${line,,} == 414b50* ]] || fail "bar hairline at y=28 is #$line, want #414b50"
+# Bottom bar: 32 px of content under a 1 px hairline at y=1407 on the 1440 px test output.
+line=$(magick .dev/t2.png -format '%[hex:p{1300,1407}]' info:)
+[[ ${line,,} == 414b50* ]] || fail "bar hairline at y=1407 is #$line, want #414b50"
+# Every segment's text is centred on the bar (the user saw the right side sit 5 px high).
+python3 tests/bar-align.py .dev/t2.png 1408 32 > .dev/t2-align.txt || fail "segments off centre: $(grep BAD .dev/t2-align.txt)"
+
+# Tray drawer: collapsed to dots, opens (and pins) on click, then collapses.
+if [[ $($D ipc bar tray | jq .count) -gt 0 ]]; then
+  [[ $($D ipc bar tray | jq -r '"\(.open) \(.w)"') == "false 0" ]] || fail "tray not collapsed at startup: $($D ipc bar tray)"
+  $D ipc bar trayToggle
+  for _ in $(seq 1 20); do [[ $($D ipc bar tray | jq .w) == 1 ]] && break; sleep 0.1; done
+  [[ $($D ipc bar tray | jq -r '"\(.open) \(.pinned) \(.w)"') == "true true 1" ]] || fail "tray did not open: $($D ipc bar tray)"
+  $D ipc bar trayToggle; sleep 0.6
+  [[ $($D ipc bar tray | jq -r '"\(.open) \(.w)"') == "false 0" ]] || fail "tray did not collapse: $($D ipc bar tray)"
+else
+  echo "SKIP tray drawer: no tray items on this bus"
+fi
+
+# Calendar: opens on the clock, changes month, closes.
+$D ipc bar calendarToggle; sleep 0.4
+[[ $($D ipc bar calendar | jq -r '"\(.open) \(.visible)"') == "true true" ]] || fail "calendar did not open: $($D ipc bar calendar)"
+m=$($D ipc bar calendar | jq .month)
+$D ipc bar calendarShift 1
+[[ $($D ipc bar calendar | jq .month) == $(( (m + 1) % 12 )) ]] || fail "calendar did not move a month"
+$D shot .dev/t2-cal.png
+$D ipc bar calendarToggle; sleep 0.3
+[[ $($D ipc bar calendar | jq .open) == false ]] || fail "calendar did not close"
 
 # Review Focus 3: a 200-char title must not reach the right-hand segments.
 long=$(printf 'very-long-window-title-%.0s' {1..9})

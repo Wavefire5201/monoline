@@ -21,9 +21,12 @@ Singleton {
   readonly property color orange: "#e69875"
 
   readonly property string font: Fonts.family
-  readonly property int size: 13
-  readonly property int small: 12
-  readonly property int barHeight: 28
-  readonly property int pad: 10
+  // Every metric scales with the text size: layout numbers are written at the 13 px design size and
+  // go through px(). 15 px reads at arm's length on a 32" 1440p screen.
+  readonly property int size: 15
+  readonly property int small: 13
+  function px(n: real): int { return Math.round(n * size / 13); }
+  readonly property int barHeight: px(28)
+  readonly property int pad: px(10)
   readonly property int anim: 140
 }

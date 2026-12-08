@@ -29,7 +29,7 @@ hl.monitor({ output = "", mode = "2560x1440", position = "auto", scale = 1 })
 hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
             general = { gaps_out = 10, gaps_in = 5, border_size = 2 }, decoration = { rounding = 0 } })
 -- The nested window sits on a hidden workspace and gets no frame callbacks, so tests draw on a headless output.
-hl.monitor({ output = "HL-TEST", mode = "2560x1440", position = "3000x0", scale = 1 })
+hl.monitor({ output = "HL-TEST", mode = "2560x1440@165", position = "3000x0", scale = 1 })
 for i = 1, 5 do hl.workspace_rule({ workspace = tostring(i), monitor = "HL-TEST", persistent = true, default = i == 1 or nil }) end
 EOF
   local before; before=$(/usr/bin/ls "$RT/hypr")
@@ -64,7 +64,7 @@ stop_qs() {
 
 run() {
   start; load_env; stop_qs
-  local cmd=(qs -p "$ROOT")
+  local cmd=(qs -p "$ROOT" --allow-duplicate)  # a live hairline may be running too
   # Without a private bus the notification server stays off, so the live shell keeps org.freedesktop.Notifications.
   if [[ ${1:-} == --dbus ]]; then cmd=(dbus-run-session -- "${cmd[@]}"); unset HAIRLINE_NO_NOTIFS
   else export HAIRLINE_NO_NOTIFS=1; fi
@@ -81,7 +81,8 @@ case ${1:-} in
   run) shift; run "$@" ;;
   shot) load_env; timeout 10 grim -o HL-TEST "${2:?file}" ;;
   env) cat "$DEV/nested.env"; echo "HAIRLINE_CONFIG_DIR=$HAIRLINE_CONFIG_DIR"; echo "HAIRLINE_STATE_DIR=$HAIRLINE_STATE_DIR" ;;
-  ipc) shift; load_env; timeout 5 qs -p "$ROOT" ipc call "$@" ;;
+  ipc) shift; load_env  # by pid: a live hairline (scripts/try.sh) may be running the same config
+       timeout 5 qs ipc --pid "$(pgrep -g "$(cat "$DEV/qs.pgid")" -x qs)" call "$@" ;;
   log) cat "$DEV/qs.log" ;;
   type) shift; load_env; wtype "$@" ;;  # keys go to the nested compositor only
   dbus) shift  # run a command on the private bus of a `run --dbus` instance

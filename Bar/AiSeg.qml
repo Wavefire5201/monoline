@@ -15,7 +15,6 @@ Seg {
     delegate: Row {
       required property var modelData
       required property int index
-      height: Theme.barHeight
       T { text: (index > 0 ? " " : "") + (Ai.labels[modelData.id] ?? modelData.id); color: Theme.purple }
       T {
         text: " " + modelData.pct

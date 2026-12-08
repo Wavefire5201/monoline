@@ -9,7 +9,7 @@ Row {
   property real maxWidth: 600
   readonly property string titleText: Wm.title
   readonly property real textWidth: label.implicitWidth
-  spacing: 8
+  spacing: Theme.px(8)
   height: Theme.barHeight
   visible: Wm.title !== ""
 

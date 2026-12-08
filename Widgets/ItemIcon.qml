@@ -7,7 +7,7 @@ Item {
   property string icon: ""
   property string glyph: ""
   property color glyphColor: Theme.green
-  property int size: 16
+  property int size: Theme.px(16)
   implicitWidth: size
   implicitHeight: size
 

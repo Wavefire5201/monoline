@@ -37,6 +37,7 @@ Scope {
     };
   }
 
+  function stop(): void { root.pending = null; calc.stop(); }
   Calculator { id: calc }
   Timer {
     id: lookup
