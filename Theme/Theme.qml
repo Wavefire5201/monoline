@@ -20,7 +20,7 @@ Singleton {
   readonly property color purple: "#d699b6"
   readonly property color orange: "#e69875"
 
-  readonly property string font: Fonts.family(Settings.font)
+  readonly property string font: Fonts.family
   readonly property int size: 13
   readonly property int small: 12
   readonly property int barHeight: 28

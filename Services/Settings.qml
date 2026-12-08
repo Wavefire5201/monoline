@@ -15,6 +15,9 @@ Singleton {
   property alias launcherLook: adapter.launcherLook
   property alias coffee: adapter.coffee
   property alias aiCollector: adapter.aiCollector
+  property alias aiOrder: adapter.aiOrder
+  property alias aiCodex2Profile: adapter.aiCodex2Profile
+  property alias aiInterval: adapter.aiInterval
 
   function setFont(id: string): bool {
     if (!Fonts.find(id)) {
@@ -54,6 +57,9 @@ Singleton {
       property string launcherLook: "fzf"
       property bool coffee: false
       property string aiCollector: Quickshell.env("HOME") + "/.config/noctalia/plugins/ai-usage-lite/collector.py"
+      property string aiOrder: "claude,codex,codex2,antigravity,opencode"
+      property string aiCodex2Profile: "power"
+      property int aiInterval: 120
     }
   }
 }

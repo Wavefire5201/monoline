@@ -25,7 +25,9 @@ start() {
 hl.monitor({ output = "", mode = "2560x1440", position = "auto", scale = 1 })
 hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
             general = { gaps_out = 10, gaps_in = 5, border_size = 2 }, decoration = { rounding = 0 } })
-for i = 1, 5 do hl.workspace_rule({ workspace = tostring(i), persistent = true }) end
+-- The nested window sits on a hidden workspace and gets no frame callbacks, so tests draw on a headless output.
+hl.monitor({ output = "HL-TEST", mode = "2560x1440", position = "3000x0", scale = 1 })
+for i = 1, 5 do hl.workspace_rule({ workspace = tostring(i), monitor = "HL-TEST", persistent = true, default = i == 1 or nil }) end
 EOF
   local before; before=$(/usr/bin/ls "$RT/hypr")
   hyprctl dispatch "hl.exec_cmd('Hyprland -c $DEV/nested.lua > $DEV/nested.log 2>&1', { workspace = '10 silent' })" >/dev/null 2>&1 || true
@@ -45,6 +47,9 @@ EOF
   [[ -n $wl ]] || { echo "nested Hyprland has no wayland socket" >&2; exit 1; }
   printf 'WAYLAND_DISPLAY=%s\nHYPRLAND_INSTANCE_SIGNATURE=%s\n' "$wl" "$sig" > "$DEV/nested.env"
   echo "$pid" > "$DEV/nested.pid"
+  HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl output create headless HL-TEST >/dev/null
+  sleep 0.5
+  HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl dispatch 'hl.dsp.focus({ monitor = "HL-TEST" })' >/dev/null 2>&1 || true
   echo "nested: $wl $sig pid $pid"
 }
 
@@ -55,7 +60,9 @@ stop_qs() {
 run() {
   start; load_env; stop_qs
   local cmd=(qs -p "$ROOT")
-  [[ ${1:-} == --dbus ]] && cmd=(dbus-run-session -- "${cmd[@]}")
+  # Without a private bus the notification server stays off, so the live shell keeps org.freedesktop.Notifications.
+  if [[ ${1:-} == --dbus ]]; then cmd=(dbus-run-session -- "${cmd[@]}"); unset HAIRLINE_NO_NOTIFS
+  else export HAIRLINE_NO_NOTIFS=1; fi
   setsid "${cmd[@]}" > "$DEV/qs.log" 2>&1 &
   echo $! > "$DEV/qs.pgid"
   local i; for i in $(seq 1 50); do grep -q 'Configuration Loaded' "$DEV/qs.log" 2>/dev/null && break; sleep 0.1; done
@@ -65,9 +72,9 @@ run() {
 case ${1:-} in
   start) start ;;
   run) shift; run "$@" ;;
-  shot) load_env; grim "${2:?file}" ;;
+  shot) load_env; timeout 10 grim -o HL-TEST "${2:?file}" ;;
   env) cat "$DEV/nested.env"; echo "HAIRLINE_CONFIG_DIR=$HAIRLINE_CONFIG_DIR"; echo "HAIRLINE_STATE_DIR=$HAIRLINE_STATE_DIR" ;;
-  ipc) shift; load_env; qs -p "$ROOT" ipc call "$@" ;;
+  ipc) shift; load_env; timeout 5 qs -p "$ROOT" ipc call "$@" ;;
   log) cat "$DEV/qs.log" ;;
   stop) stop_qs
         if nested_alive; then load_env; hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 || true; fi
