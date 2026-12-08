@@ -64,7 +64,7 @@ stop_qs() {
 
 run() {
   start; load_env; stop_qs
-  local cmd=(qs -p "$ROOT" --allow-duplicate)  # a live hairline may be running too
+  local cmd=("$ROOT/scripts/run.sh" --allow-duplicate)  # a live hairline may be running too
   # Without a private bus the notification server stays off, so the live shell keeps org.freedesktop.Notifications.
   if [[ ${1:-} == --dbus ]]; then cmd=(dbus-run-session -- "${cmd[@]}"); unset HAIRLINE_NO_NOTIFS
   else export HAIRLINE_NO_NOTIFS=1; fi

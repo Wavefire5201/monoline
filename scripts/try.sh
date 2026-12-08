@@ -40,7 +40,7 @@ bind_ours() {
     hl.bind('SUPER + N', hl.dsp.global('hairline:history'))" >/dev/null
 }
 start_hairline() {
-  hl_exec "sh -c 'HAIRLINE_TRIAL=1 exec qs -p $ROOT --allow-duplicate >$STATE/qs.log 2>&1'"
+  hl_exec "sh -c 'HAIRLINE_TRIAL=1 exec $ROOT/scripts/run.sh --allow-duplicate >$STATE/qs.log 2>&1'"
   for _ in $(seq 1 30); do [[ -n $(hairline) ]] && break; sleep 0.2; done
   [[ -n $(hairline) ]] || { echo "hairline did not start; see $STATE/qs.log"; exit 1; }
   bind_ours

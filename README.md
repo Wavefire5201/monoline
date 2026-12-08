@@ -20,7 +20,7 @@ A small Quickshell desktop shell for Hyprland in a terminal-like look: Everfores
 
 ## Run
 
-    qs -p ~/development/hairline          # live
+    scripts/run.sh                        # live (qs -p with the allocator setting below)
     scripts/try.sh on | restart | off     # swap noctalia out for hairline on the live desktop, and back
     scripts/dev-nested.sh start           # nested Hyprland on workspace 10 (development)
     scripts/dev-nested.sh run [--dbus]    # hairline inside it; --dbus also runs the notification daemon
@@ -95,19 +95,28 @@ Fonts: `iosevka` (default), `commit`, `paper`, `jetbrains`, `geist`, `sfmono`, `
 
 Measured with `scripts/measure-ram.sh` in the nested session (bar, notifications and OSD running; real
 clipboard history of ~600 entries). The script prints USS (private), PSS and the JS GC heap. These are
-three runs from 2026-12-07, after the launcher started staying mapped; noctalia v4 on the same machine is
-~520 MB PSS.
+three runs from 2026-12-08, started through `scripts/run.sh`; noctalia v4 on the same machine is ~520 MB
+PSS.
 
 | State | USS | PSS |
 |---|---|---|
-| idle | 46–75 MB | 64–93 MB |
-| after 5 app searches | 69–106 MB | 91–128 MB |
-| after 3 clipboard opens | 106–124 MB | 129–148 MB |
-| after emoji and calculator use too | 98–125 MB | 121–150 MB |
-| 30 s later | 87–129 MB | 107–153 MB |
+| idle | 42–47 MB | 67–70 MB |
+| after 5 app searches | 74–76 MB | 102–103 MB |
+| after 3 clipboard opens | 83–88 MB | 113–117 MB |
+| after emoji and calculator use too | 85–89 MB | 118 MB |
+| 30 s later | 84–89 MB | 117 MB |
 
-- **Idle is under the 100 MB goal.** After launcher use it is around or over it.
-- **The JS heap stays at about 4–6 MB.** `shell.qml` turns off Qt's incremental JS garbage collector
+- **Under the 100 MB goal**, idle and after launcher use.
+- **One jemalloc arena.** qs links jemalloc, which gives threads their own arenas and returns an arena's
+  freed pages only when that arena allocates again, so launcher memory piled up in arenas that then sat
+  idle: 175–200 MB after a few opens, and 40 MB apart between identical runs. `scripts/run.sh` sets
+  `MALLOC_CONF=narenas:1`. It must be in the environment when qs starts (a `pragma Env` comes too late),
+  so start hairline through `run.sh`; `tests/t6-launcher.sh` checks for it.
+- **Image plugins, ~10 MB, on the first launcher open.** An editable Qt text box asks the Wayland clipboard
+  whether it holds text whenever it gains focus or the clipboard changes, and answering that lists every
+  image format Qt can read, which loads all ~35 image plugins (heif, exr, pdf…). Loading any local image
+  file does the same. Avoiding it would mean a hand-made text box without input-method (fcitx) support.
+- **The JS heap is about 10–17 MB** (search indexes and cached rows). `shell.qml` turns off Qt's incremental JS garbage collector
   (`QV4_GC_TIMELIMIT=0`). With it on, the launcher pushed the JS heap to 50–110 MB, which Qt never gives
   back. `tests/t6-launcher.sh` fails if the heap goes above 20 MB.
 - **The launcher stays mapped after its first open**, so later opens take 2–13 ms to the first frame
@@ -115,10 +124,8 @@ three runs from 2026-12-07, after the launcher started staying mapped; noctalia 
   and emoji data stay in memory; `qalc` still runs only while it is open.
 - **Frame rate:** `QSG_RENDER_LOOP=threaded` paces frames to the display (165 fps at 165 Hz, 240 at
   240 Hz). The basic loop managed ~107 fps at 165 Hz. It is a startup setting: restart to pick it up.
-- **Still unexplained:** in some runs the first clipboard open adds one ~28 MB anonymous block of
-  written zero pages. It does not grow with more opens, and it is not window buffers, link-card images
-  or emoji glyphs. `QT_QUICK_BACKEND=software` keeps every window out of the GPU (about 50 MB saved per
-  window), at the cost of shader effects.
+- **Software rendering:** `QT_QUICK_BACKEND=software` keeps every window out of the GPU (about 50 MB saved
+  per window), at the cost of shader effects.
 
 ## Switching over from noctalia (not done yet)
 
@@ -126,7 +133,7 @@ Nothing on the live desktop changes until this is done by hand. noctalia stays i
 
 1. Link the config so `qs -c hairline` works: `ln -s ~/development/hairline ~/.config/quickshell/hairline`.
 2. In `dot_config/hypr/hyprland.lua.tmpl` (chezmoi), replace `hl.exec_cmd("qs -c noctalia-shell")` with
-   `hl.exec_cmd("qs -c hairline")`. hairline reads cliphist but does not record the clipboard (noctalia's
+   `hl.exec_cmd("~/development/hairline/scripts/run.sh")` (not bare `qs`: see Memory). hairline reads cliphist but does not record the clipboard (noctalia's
    watchers did), so start the watchers in the same block:
    `hl.exec_cmd("wl-paste --type text --watch ~/development/hairline/scripts/clip-store")` and
    `hl.exec_cmd("wl-paste --type image --watch ~/development/hairline/scripts/clip-store")`.
