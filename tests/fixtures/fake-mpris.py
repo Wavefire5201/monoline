@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A minimal MPRIS player for tests: fake-mpris.py STATUS [TITLE] [ARTIST]. STATUS is Playing, Paused, or
-PlayThenPause (plays for 1 s, then pauses: hairline shows only players that have played)."""
+PlayThenPause (plays for 1 s, then pauses: monoline shows only players that have played)."""
 import os, sys, dbus, dbus.service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import GLib

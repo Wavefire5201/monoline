@@ -7,7 +7,7 @@ atomically, and the merged map is printed.
 Lookup: the theme, its Inherits chain, hicolor, then /usr/share/pixmaps. Within a theme a scalable SVG
 wins, else the fixed-size icon nearest 48 px. Absolute paths pass through if the file exists.
 
-hairline loads icons from these paths with Image (decoded at display size, not cached) instead of
+monoline loads icons from these paths with Image (decoded at display size, not cached) instead of
 image://icon, whose QIcon engines keep every parsed SVG alive (~45 MB after a few launcher searches).
 """
 import argparse
@@ -154,7 +154,7 @@ def main():
     args = ap.parse_args()
     theme = args.theme or current_theme()
     roots = data_dirs()
-    pixmaps = os.environ.get("HAIRLINE_PIXMAPS", "/usr/share/pixmaps")
+    pixmaps = os.environ.get("MONOLINE_PIXMAPS", "/usr/share/pixmaps")
 
     chain, seen, queue = [], set(), [theme]
     while queue:

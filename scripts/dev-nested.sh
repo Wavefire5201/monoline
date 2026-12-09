@@ -1,22 +1,27 @@
 #!/usr/bin/env bash
-# Dev harness: a nested Hyprland on workspace 10 of the live session, with hairline running inside it.
+# Dev harness: a nested Hyprland on workspace 10 of the live session, with monoline running inside it.
 # Never touches the live shell. Every process is tracked by PID/PGID in .dev/.
 #   start            start the nested compositor (no-op if running)
-#   run [--dbus]     (re)start hairline inside it; --dbus gives it a private session bus
+#   run [--dbus]     (re)start monoline inside it; --dbus gives it a private session bus
 #   shot FILE        screenshot the nested output
 #   env              print the nested env (eval it to run clients inside)
 #   ipc ARGS...      qs ipc call ARGS against the dev instance
 #   dbus CMD...      run CMD on the private bus of a `run --dbus` instance
 #   type ARGS...     wtype ARGS into the nested compositor
 #   log              print the dev instance log
-#   stop             stop hairline and the nested compositor
+#   stop             stop monoline and the nested compositor
 set -euo pipefail
+shopt -s extglob
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEV=$ROOT/.dev
 mkdir -p "$DEV"
 RT=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
-export HAIRLINE_CONFIG_DIR=${HAIRLINE_CONFIG_DIR:-$DEV/config}
-export HAIRLINE_STATE_DIR=${HAIRLINE_STATE_DIR:-$DEV/state}
+export MONOLINE_CONFIG_DIR=${MONOLINE_CONFIG_DIR:-$DEV/config}
+export MONOLINE_STATE_DIR=${MONOLINE_STATE_DIR:-$DEV/state}
+# Never the live clipboard history: tests print result rows when they fail.
+export CLIPHIST_DB_PATH=${CLIPHIST_DB_PATH:-$DEV/clip/db}
+export MONOLINE_CACHE_DIR=${MONOLINE_CACHE_DIR:-$DEV/cache}
+mkdir -p "$(dirname "$CLIPHIST_DB_PATH")"
 
 nested_alive() { [[ -f $DEV/nested.pid ]] && kill -0 "$(cat "$DEV/nested.pid")" 2>/dev/null; }
 load_env() { # shellcheck disable=SC1091
@@ -64,14 +69,16 @@ stop_qs() {
 
 run() {
   start; load_env; stop_qs
-  local cmd=("$ROOT/scripts/run.sh" --allow-duplicate)  # a live hairline may be running too
+  # A live monoline may be running too. noctalia-qs refuses a second instance unless told; upstream allows it.
+  local cmd=("$ROOT/scripts/run.sh")
+  qs --help 2>&1 | grep -q -- --allow-duplicate && cmd+=(--allow-duplicate)
   # Without a private bus the notification server stays off, so the live shell keeps org.freedesktop.Notifications.
-  if [[ ${1:-} == --dbus ]]; then cmd=(dbus-run-session -- "${cmd[@]}"); unset HAIRLINE_NO_NOTIFS
-  else export HAIRLINE_NO_NOTIFS=1; fi
+  if [[ ${1:-} == --dbus ]]; then cmd=(dbus-run-session -- "${cmd[@]}"); unset MONOLINE_NO_NOTIFS
+  else export MONOLINE_NO_NOTIFS=1; fi
   setsid "${cmd[@]}" > "$DEV/qs.log" 2>&1 &
   echo $! > "$DEV/qs.pgid"
   local i; for i in $(seq 1 50); do grep -q 'Configuration Loaded' "$DEV/qs.log" 2>/dev/null && break; sleep 0.1; done
-  grep -q 'Configuration Loaded' "$DEV/qs.log" || { echo "hairline did not load:" >&2; tail -20 "$DEV/qs.log" >&2; exit 1; }
+  grep -q 'Configuration Loaded' "$DEV/qs.log" || { echo "monoline did not load:" >&2; tail -20 "$DEV/qs.log" >&2; exit 1; }
   # Popups follow the focused monitor; tests screenshot HL-TEST.
   hyprctl dispatch 'hl.dsp.focus({ monitor = "HL-TEST" })' >/dev/null 2>&1 || true
 }
@@ -80,13 +87,20 @@ case ${1:-} in
   start) start ;;
   run) shift; run "$@" ;;
   shot) load_env; timeout 10 grim -o HL-TEST "${2:?file}" ;;
-  env) cat "$DEV/nested.env"; echo "HAIRLINE_CONFIG_DIR=$HAIRLINE_CONFIG_DIR"; echo "HAIRLINE_STATE_DIR=$HAIRLINE_STATE_DIR" ;;
-  ipc) shift; load_env  # by pid: a live hairline (scripts/try.sh) may be running the same config
-       timeout 5 qs ipc --pid "$(pgrep -g "$(cat "$DEV/qs.pgid")" -x qs)" call "$@" ;;
+  env) cat "$DEV/nested.env"; echo "MONOLINE_CONFIG_DIR=$MONOLINE_CONFIG_DIR"; echo "MONOLINE_STATE_DIR=$MONOLINE_STATE_DIR"; echo "CLIPHIST_DB_PATH=$CLIPHIST_DB_PATH" ;;
+  ipc) shift; load_env  # by pid: a live monoline may be running the same config
+       # Test introspection lives on the `debug` target; tests call it by the target it inspects.
+       case "$1 ${2:-}" in
+         "launcher "@(settled|isOpen|query|results|selected|scroll|listY|actionsOpen|previewFits|perf|perfReset|previewRows|previewText|previewImage|actionTitles|actionTitle|actionSelectedIndex|mode|look|openMs)) set -- debug "${@:2}" ;;
+         "osd visible") set -- debug osdVisible "${@:3}" ;;
+         "osd text") set -- debug osdText "${@:3}" ;;
+         "osd barStep"|"notifications "@(toasts|toastsVisible|invokeToast|historyOpen)|"privacy "*|"bar "@(segments|segment|volText|titleText|layout|tray|calendar|calendarShift|sys|perMonitor)) set -- debug "${@:2}" ;;
+       esac
+       timeout 5 qs ipc --pid "$(pgrep -g "$(cat "$DEV/qs.pgid")" -x 'qs|quickshell')" call "$@" ;;
   log) cat "$DEV/qs.log" ;;
   type) shift; load_env; wtype "$@" ;;  # keys go to the nested compositor only
   dbus) shift  # run a command on the private bus of a `run --dbus` instance
-        qpid=$(pgrep -g "$(cat "$DEV/qs.pgid")" -x qs)
+        qpid=$(pgrep -g "$(cat "$DEV/qs.pgid")" -x 'qs|quickshell')
         DBUS_SESSION_BUS_ADDRESS=$(tr '\0' '\n' < "/proc/$qpid/environ" | sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p') "$@" ;;
   stop) stop_qs
         if nested_alive; then load_env; hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 || true; fi

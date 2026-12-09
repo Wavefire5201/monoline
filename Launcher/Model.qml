@@ -42,6 +42,7 @@ Scope {
     case "":
       // ":name" picks an emoji; otherwise answers and commands sit above apps, clipboard hits below.
       next = q.startsWith(":") ? emoji.query(q.slice(1), 60)
+           : cmds.menuOf(q) ? cmds.query(q, 200)  // "settings", "font …": the menu alone
            : calc.query(q).concat(cmds.query(q, 5), apps.query(q), q ? clip.query(q, 3) : []);
       break;
     case "apps": next = apps.query(q); break;
@@ -69,7 +70,7 @@ Scope {
     if (mode === "help") mode = beforeHelp;
     else { beforeHelp = mode; mode = "help"; }
   }
-  onQueryChanged: { if (mode === "" && query === "?") { beforeHelp = ""; mode = "help"; } else refresh(); }
+  onQueryChanged: { cmds.armed = ""; if (mode === "" && query === "?") { beforeHelp = ""; mode = "help"; } else refresh(); }
   onModeChanged: { query = ""; refresh(); }
 
   Timer { id: settle; interval: 60; onTriggered: { apps.reindex(); model.refresh(true); } }
@@ -107,17 +108,25 @@ Scope {
     const target = actionsOpen ? actions[actionSelected] : current;
     if (!target) return false;
     target.run();
-    if (target.keep) actionsOpen = false;
+    if (target.keep) kept();
     return !target.keep;
   }
+  // After a command that leaves the launcher open: show its new state, on the same row.
+  function kept(): void { actionsOpen = false; refresh(true); }
 
   Apps { id: apps }
   Help { id: help }
   Emoji { id: emoji }
-  Commands { id: cmds }
+  Commands { id: cmds; onOpenMenu: prefix => model.query = prefix }
   // An answer is part of the query's result, so it lands on top and selected (no keep).
   Calc { id: calc; onAnswered: model.refresh() }
-  Clipboard { id: clip; onChanged: cards.restart() }
+  // A deleted row leaves at once, and the selection stays where it was (on the entry after it).
+  Clipboard {
+    id: clip
+    onChanged: cards.restart()
+    onListed: model.refresh(true)
+    onRemoved: { const at = model.selected; model.refresh(true); model.selected = Math.max(0, Math.min(at, model.items.length - 1)); }
+  }
   // Cards, favicons and thumbnails land one by one; batch their refreshes.
   Timer { id: cards; interval: 200; onTriggered: model.refresh(true) }
   Connections {

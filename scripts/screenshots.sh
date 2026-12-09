@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 S=$PWD/.dev/shots OUT=docs/screenshots
-export HAIRLINE_CONFIG_DIR=$S/config HAIRLINE_STATE_DIR=$S/state HAIRLINE_CACHE_DIR=$S/cache CLIPHIST_DB_PATH=$S/clip/db
+export MONOLINE_CONFIG_DIR=$S/config MONOLINE_STATE_DIR=$S/state MONOLINE_CACHE_DIR=$S/cache CLIPHIST_DB_PATH=$S/clip/db
 L() { $D ipc launcher "$@"; }
 waitfor() { for _ in $(seq 1 "${2:-40}"); do eval "$1" && return 0; sleep 0.25; done; echo "timed out: $1" >&2; exit 1; }
 nested() { (source .dev/nested.env; export WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE; "$@"); }
@@ -54,6 +54,7 @@ open apps; $D type 'term'; sleep 0.8; shot launcher-apps $LB
 open ''; $D type '12 km in miles'; sleep 1.5; shot launcher-calc $LB
 open ''; $D type ':tree'; sleep 0.8; shot launcher-emoji $LB
 open ''; $D type '?'; sleep 0.8; shot launcher-help $LB
+open ''; $D type 'settings'; sleep 0.8; shot launcher-settings $LB
 L close
 
 # notify-send with actions waits for one, so it runs in the background.

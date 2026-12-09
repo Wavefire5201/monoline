@@ -18,7 +18,7 @@ PanelWindow {
   visible: shown.count > 0 && !Notifs.historyOpen
   color: "transparent"
   exclusionMode: ExclusionMode.Normal  // sit below the bar
-  WlrLayershell.namespace: "hairline-toasts"
+  WlrLayershell.namespace: "monoline-toasts"
   WlrLayershell.layer: WlrLayer.Overlay
 
   ListModel { id: shown }

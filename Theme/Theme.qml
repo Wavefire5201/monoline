@@ -22,9 +22,9 @@ Singleton {
 
   readonly property string font: Fonts.family
   // Every metric scales with the text size: layout numbers are written at the 13 px design size and
-  // go through px(). 15 px reads at arm's length on a 32" 1440p screen.
-  readonly property int size: 15
-  readonly property int small: 13
+  // go through px(). fontSize in settings, 15 px by default (reads at arm's length on a 32" 1440p screen).
+  readonly property int size: Settings.fontSize
+  readonly property int small: size - 2
   function px(n: real): int { return Math.round(n * size / 13); }
   readonly property int barHeight: px(28)
   readonly property int pad: px(10)

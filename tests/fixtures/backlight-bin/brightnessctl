@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Fake brightnessctl for t12: one backlight whose level lives in $FAKE_BACKLIGHT (a percentage).
+# Answers `-m -c backlight info` and `-m -c backlight set N%+|N%-` in brightnessctl's machine format.
+f=${FAKE_BACKLIGHT:?}
+[[ -f $f ]] || exit 1
+p=$(cat "$f")
+for a; do
+  case $a in
+    *%+) p=$(( p + ${a%\%+} )) ;;
+    *%-) p=$(( p - ${a%\%-} )) ;;
+  esac
+done
+(( p > 100 )) && p=100; (( p < 1 )) && p=1
+echo "$p" > "$f"
+echo "panel,backlight,$(( p * 240 )),$p%,24000"

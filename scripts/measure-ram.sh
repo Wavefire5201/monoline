@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# USS / PSS / JS heap of hairline in the nested session: idle, then after each kind of launcher use.
+# USS / PSS / JS heap of monoline in the nested session: idle, then after each kind of launcher use.
 # Needs `scripts/dev-nested.sh start`. Uses the real clipboard history read-only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/ram-config HAIRLINE_STATE_DIR=$PWD/.dev/ram-state
+export MONOLINE_CONFIG_DIR=$PWD/.dev/ram-config MONOLINE_STATE_DIR=$PWD/.dev/ram-state
 m() {
-  local pid; pid=$(pgrep -g "$(cat .dev/qs.pgid)" -x qs)
+  local pid; pid=$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')
   python3 - "$pid" "$1" <<'EOF'
 import re, sys
 pid, label = sys.argv[1], sys.argv[2]

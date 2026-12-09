@@ -19,7 +19,7 @@ PanelWindow {
   visible: open
   color: "transparent"
   exclusionMode: ExclusionMode.Normal  // stand on the bar
-  WlrLayershell.namespace: "hairline-history"
+  WlrLayershell.namespace: "monoline-history"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 

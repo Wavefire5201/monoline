@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Icon name → file:// URL via scripts/icon-resolve.py, cached in ~/.cache/hairline/icons.json.
+// Icon name → file:// URL via scripts/icon-resolve.py, cached in ~/.cache/monoline/icons.json.
 // Not image://icon: its QIcon engines keep every parsed SVG alive (~45 MB after a few launcher searches).
 // The script also pre-renders SVGs to 64 px PNGs (--raster): rasterising SVGs in-process still left
 // ~30 MB of heap behind, small PNGs cost next to nothing.

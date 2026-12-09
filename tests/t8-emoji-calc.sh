@@ -5,14 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/t8-config HAIRLINE_STATE_DIR=$PWD/.dev/t8-state HAIRLINE_CACHE_DIR=$PWD/.dev/t8-cache
+export MONOLINE_CONFIG_DIR=$PWD/.dev/t8-config MONOLINE_STATE_DIR=$PWD/.dev/t8-state MONOLINE_CACHE_DIR=$PWD/.dev/t8-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t8-clip/db
 fail() { echo "FAIL: $*"; exit 1; }
 L() { $D ipc launcher "$@"; }
 waitfor() { local cond=$1 msg=$2 n=${3:-40}; for _ in $(seq 1 "$n"); do eval "$cond" && return 0; sleep 0.25; done; fail "$msg"; }
 errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 paste() { (source .dev/nested.env; WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2>/dev/null) || true; }
-qalcs() { pgrep -c -P "$(pgrep -g "$(cat .dev/qs.pgid)" -x qs)" -x qalc || true; }
+qalcs() { pgrep -c -P "$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')" -x qalc || true; }
 open_run() { L toggle; waitfor '[[ $(L isOpen) == true ]]' "launcher did not open"; }
 
 rm -rf .dev/t8-config .dev/t8-state .dev/t8-cache .dev/t8-clip; mkdir -p .dev/t8-clip
@@ -77,21 +77,26 @@ $D type -k Escape
 
 # Commands.
 open_run
-$D type 'font geist'
-waitfor '[[ $(L results | head -1) == "font: Geist Mono" ]]' "'font geist' → $(L results | head -2 | tr '\n' '|')"
+# "font …" lists installed families; Enter sets the selected one and keeps the list open.
+mono=$(fc-list :spacing=mono family | cut -d, -f1 | grep -v '^Iosevka$' | sort | head -1)
+$D type "font $mono"
+waitfor '[[ $(L results | head -1) == "$mono" ]]' "'font $mono' → $(L results | head -2 | tr '\n' '|')"
 $D type -k Return
-waitfor '[[ $($D ipc settings getFont) == geist ]]' "font is $($D ipc settings getFont)"
-$D ipc settings setFont iosevka
+waitfor '[[ $($D ipc settings getFont) == "$mono" ]]' "font is $($D ipc settings getFont)"
+[[ $(L isOpen) == true ]] || fail "launcher closed after picking a font"
+$D type -k Escape
+$D ipc settings setFont Iosevka
 open_run
 $D type 'look palette'
-waitfor '[[ $(L results | head -1) == "look: palette" ]]' "'look palette' → $(L results | head -1)"
+waitfor '[[ $(L results | head -1) == "palette" ]]' "'look palette' → $(L results | head -1)"
 $D type -k Return
 waitfor '[[ $($D ipc settings getLauncherLook) == palette ]]' "look did not switch"
+$D type -k Escape
 $D ipc settings setLauncherLook fzf
 [[ $($D ipc coffee get) == false ]] || $D ipc coffee toggle
 open_run
-$D type 'coffee on'
-waitfor '[[ $(L results | head -1) == "coffee: on" ]]' "'coffee on' → $(L results | head -1)"
+$D type 'coffee'
+waitfor '[[ $(L results | head -1) == "coffee: turn on" ]]' "'coffee' → $(L results | head -1)"
 $D type -k Return
 waitfor '[[ $($D ipc coffee get) == true ]]' "coffee not on"
 $D ipc coffee toggle

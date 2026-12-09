@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts hairline: run.sh [qs args]. Use this rather than bare `qs -p` (Hyprland exec-once, try.sh, tests).
+# Starts monoline: run.sh [qs args]. Use this rather than bare `qs -p` (Hyprland exec-once, tests).
 # qs links jemalloc, whose per-thread arenas keep freed pages until that arena allocates again, so
 # launcher memory piled up in idle arenas: one arena is 78 vs 113 MB idle, ~120 vs 175-200 MB after
 # the launcher. It has to be in the environment at exec; a `pragma Env` is applied after jemalloc reads it.

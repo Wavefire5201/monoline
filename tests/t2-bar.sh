@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/t2-config HAIRLINE_STATE_DIR=$PWD/.dev/t2-state
+export MONOLINE_CONFIG_DIR=$PWD/.dev/t2-config MONOLINE_STATE_DIR=$PWD/.dev/t2-state
 fail() { echo "FAIL: $*"; exit 1; }
 nested() { (set -a; source .dev/nested.env; "$@"); }
 

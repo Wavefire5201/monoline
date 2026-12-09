@@ -7,16 +7,18 @@ import qs.Widgets
 Row {
   id: root
   property real maxWidth: 600
-  readonly property string titleText: Wm.title
+  property var monitor: null
+  readonly property bool here: Wm.titleOn(monitor)
+  readonly property string titleText: here ? Wm.title : ""
   readonly property real textWidth: label.implicitWidth
   spacing: Theme.px(8)
   height: Theme.barHeight
-  visible: Wm.title !== ""
+  visible: root.titleText !== ""
 
-  T { id: app; text: Wm.appId; color: Theme.dim; height: parent.height }
+  T { id: app; text: root.here ? Wm.appId : ""; color: Theme.dim; height: parent.height }
   T {
     id: label
-    text: Wm.title
+    text: root.titleText
     height: parent.height
     width: Math.min(implicitWidth, Math.max(0, root.maxWidth - app.implicitWidth - root.spacing))
     elide: Text.ElideRight

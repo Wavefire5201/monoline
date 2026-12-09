@@ -1,41 +1,37 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Services
 
-// The font switcher list. Installed fonts are referenced by family; bundled ones (assets/fonts, OFL) are loaded
-// only while selected, which saves ~15 MB over loading all of them.
+// The font is any installed family (Settings.font). Iosevka ships in assets/fonts (OFL) and is loaded
+// only when it's picked and no system font has that family, or when the picked family is missing.
 Singleton {
   id: root
 
-  readonly property string dir: Quickshell.env("HAIRLINE_FONT_DIR") ? "file://" + Quickshell.env("HAIRLINE_FONT_DIR") : Qt.resolvedUrl("../assets/fonts/")
-  readonly property string fallback: "Iosevka Nerd Font"
+  readonly property string dir: Quickshell.env("MONOLINE_FONT_DIR") ? "file://" + Quickshell.env("MONOLINE_FONT_DIR") : Qt.resolvedUrl("../assets/fonts/")
+  readonly property string bundled: "Iosevka"
+  readonly property var files: ["iosevka-400.woff2", "iosevka-600.woff2"]
+  // Font ids from before fonts were picked by family, and the family each meant.
+  readonly property var legacy: ({ iosevka: "Iosevka Nerd Font", commit: "CommitMono", paper: "Paper Mono", jetbrains: "JetBrainsMono Nerd Font",
+    geist: "GeistMono Nerd Font", sfmono: "SFMono Nerd Font Mono", monaspace: "Monaspace Neon", martian: "Martian Mono SemiExpanded",
+    plex: "IBM Plex Mono", maple: "Maple Mono", departure: "Departure Mono" })
 
-  // { id, name, family, files? } in switcher order. `files` marks a bundled font.
-  readonly property var list: [
-    { id: "iosevka",   name: "Iosevka",        family: "Iosevka Nerd Font" },
-    { id: "commit",    name: "Commit Mono",    family: "CommitMono",       files: ["commit-mono-400.woff2", "commit-mono-600.woff2"] },
-    { id: "paper",     name: "Paper Mono",     family: "Paper Mono",       files: ["paper-mono-400.ttf", "paper-mono-600.ttf"] },
-    { id: "jetbrains", name: "JetBrains Mono", family: "JetBrainsMono Nerd Font" },
-    { id: "geist",     name: "Geist Mono",     family: "GeistMono Nerd Font" },
-    { id: "sfmono",    name: "SF Mono",        family: "SFMono Nerd Font Mono" },
-    { id: "monaspace", name: "Monaspace Neon", family: "Monaspace Neon",   files: ["monaspace-neon-400.woff2", "monaspace-neon-600.woff2"] },
-    { id: "martian",   name: "Martian Mono",   family: "Martian Mono SemiExpanded", files: ["martian-mono-400.ttf", "martian-mono-600.ttf"] },
-    { id: "plex",      name: "IBM Plex Mono",  family: "IBM Plex Mono",    files: ["ibm-plex-mono-400.ttf", "ibm-plex-mono-600.ttf"] },
-    { id: "maple",     name: "Maple Mono",     family: "Maple Mono",       files: ["maple-mono-400.ttf", "maple-mono-600.ttf"] },
-    { id: "departure", name: "Departure Mono", family: "Departure Mono",   files: ["departure-mono-400.woff2"] },
-  ]
+  // Installed families, read once before the bundled font can add itself to the list.
+  readonly property var system: Qt.fontFamilies()
+  function resolve(name: string): string { return root.legacy[name] ?? name; }
+  function known(name: string): bool { const f = root.resolve(name); return f === root.bundled || root.system.includes(f); }
 
-  readonly property var current: find(Settings.font)
-  // A bundled font counts once its first file is loaded (Instantiator.object notifies, objectAt() doesn't);
-  // an installed one only if the family exists. Otherwise the fallback, never Qt's proportional default.
-  readonly property bool currentReady: current?.files ? loaders.object?.status === FontLoader.Ready
-                                                      : Qt.fontFamilies().includes(current?.family ?? "")
-  readonly property string family: current && currentReady ? current.family : fallback
+  readonly property string wanted: resolve(Settings.font)
+  readonly property bool installed: system.includes(wanted)
+  readonly property bool needBundled: !installed
+  readonly property bool bundledReady: loaders.object?.status === FontLoader.Ready
+  // A missing family falls back to the bundled Iosevka, then fontconfig's monospace; never a proportional font.
+  readonly property string family: installed ? wanted : bundledReady ? bundled : "monospace"
 
   Instantiator {
     id: loaders
-    model: root.current?.files ?? []
+    model: root.needBundled ? root.files : []
     delegate: FontLoader {
       required property string modelData
       source: root.dir + modelData
@@ -43,10 +39,19 @@ Singleton {
     }
   }
 
-  function find(id: string): var { return root.list.find(f => f.id === id) ?? null; }
-
-  function next(id: string): string {
-    const i = root.list.findIndex(f => f.id === id);
-    return root.list[(i + 1) % root.list.length].id;
+  // Monospace families (fontconfig), read the first time the font list is asked for.
+  property var mono: []
+  Process {
+    id: monoProc
+    command: ["fc-list", ":spacing=mono", "family"]
+    stdout: StdioCollector { onStreamFinished: root.mono = [...new Set(text.split("\n").map(l => l.split(",")[0].trim()).filter(Boolean))] }
   }
+  // Every family for the font menu: Iosevka, then monospace ones, then the rest, each A–Z.
+  function families(): var {
+    if (!root.mono.length && !monoProc.running) monoProc.running = true;
+    const mono = new Set(root.mono);
+    const sorted = [...new Set(root.system)].filter(f => f !== root.bundled).sort((a, b) => a.localeCompare(b));
+    return [root.bundled].concat(sorted.filter(f => mono.has(f)), sorted.filter(f => !mono.has(f)));
+  }
+  function isMono(family: string): bool { return family === root.bundled || root.mono.includes(family); }
 }

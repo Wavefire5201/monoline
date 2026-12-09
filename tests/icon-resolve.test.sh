@@ -47,7 +47,7 @@ mk pixmaps/legacy.xpm                               # only in pixmaps
 mk abs/thing.png
 
 out=$(printf '%s\n' kitty spotify steam legacy "$T/abs/thing.png" nope \
-  | XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share HAIRLINE_PIXMAPS=$T/pixmaps \
+  | XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share MONOLINE_PIXMAPS=$T/pixmaps \
     python3 scripts/icon-resolve.py --theme Child)
 get() { jq -r --arg k "$1" '.icons[$k] // "MISSING"' <<<"$out"; }
 
@@ -60,14 +60,14 @@ get() { jq -r --arg k "$1" '.icons[$k] // "MISSING"' <<<"$out"; }
 [[ $(get nope) == MISSING ]] || fail "unknown name resolved to $(get nope)"
 # Names as arguments; --cache merges into the file (same theme) and creates its directory.
 c=$T/cache/sub/icons.json
-env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share HAIRLINE_PIXMAPS=$T/pixmaps \
+env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share MONOLINE_PIXMAPS=$T/pixmaps \
   python3 scripts/icon-resolve.py --theme Child --cache "$c" kitty >/dev/null
-out=$(env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share HAIRLINE_PIXMAPS=$T/pixmaps \
+out=$(env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share MONOLINE_PIXMAPS=$T/pixmaps \
   python3 scripts/icon-resolve.py --theme Child --cache "$c" steam)
 [[ $(jq -r '.icons | keys | join(",")' "$c") == kitty,steam ]] || fail "cache did not merge: $(cat "$c")"
 [[ $(jq -r '.icons | keys | join(",")' <<<"$out") == kitty,steam ]] || fail "stdout is not the merged map"
 # --fresh starts over (first run of a session, picks up a theme change).
-env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share HAIRLINE_PIXMAPS=$T/pixmaps \
+env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share MONOLINE_PIXMAPS=$T/pixmaps \
   python3 scripts/icon-resolve.py --theme Child --cache "$c" --fresh spotify >/dev/null
 [[ $(jq -r '.icons | keys | join(",")' "$c") == spotify ]] || fail "--fresh kept old entries: $(cat "$c")"
 # --raster: SVGs and large PNGs become small PNGs; the map points at them; --fresh prunes stale rasters.
@@ -77,7 +77,7 @@ printf '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect w
 magick -size 256x256 xc:'#7fbbb3' "$T/share/icons/hicolor/48x48/apps/steam.png"
 r=$T/raster; rc=$T/cache/raster.json
 mkdir -p "$r"; : > "$r/stale.png"
-out=$(env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share HAIRLINE_PIXMAPS=$T/pixmaps \
+out=$(env XDG_DATA_HOME=$T/none XDG_DATA_DIRS=$T/share MONOLINE_PIXMAPS=$T/pixmaps \
   python3 scripts/icon-resolve.py --theme Child --cache "$rc" --fresh --raster "$r" spotify steam)
 sp=$(jq -r .icons.spotify <<<"$out"); st=$(jq -r .icons.steam <<<"$out")
 [[ $sp == "$r"/*.png && -f $sp ]] || fail "spotify not rasterised: $sp"

@@ -3,12 +3,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Notifications
 
-// Notification daemon. Disabled when HAIRLINE_NO_NOTIFS is set, so a dev run never takes
+// Notification daemon. Disabled when MONOLINE_NO_NOTIFS is set, so a dev run never takes
 // org.freedesktop.Notifications from the live shell.
 Singleton {
   id: root
 
-  readonly property bool enabled: !Quickshell.env("HAIRLINE_NO_NOTIFS")
+  readonly property bool enabled: !Quickshell.env("MONOLINE_NO_NOTIFS")
   readonly property int cap: 50
   readonly property int defaultTimeout: 6000
   // Newest first.

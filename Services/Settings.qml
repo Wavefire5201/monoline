@@ -4,13 +4,13 @@ import Quickshell
 import Quickshell.Io
 import qs.Theme
 
-// Persisted user settings: $HAIRLINE_CONFIG_DIR/settings.json (default ~/.config/hairline).
+// Persisted user settings: $MONOLINE_CONFIG_DIR/settings.json (default ~/.config/monoline).
 Singleton {
   id: root
 
-  readonly property string dir: Quickshell.env("HAIRLINE_CONFIG_DIR") || Quickshell.env("HOME") + "/.config/hairline"
-  readonly property string cacheDir: Quickshell.env("HAIRLINE_CACHE_DIR") || (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/hairline"
-  readonly property string stateDir: Quickshell.env("HAIRLINE_STATE_DIR") || Quickshell.env("HOME") + "/.local/state/hairline"
+  readonly property string dir: Quickshell.env("MONOLINE_CONFIG_DIR") || Quickshell.env("HOME") + "/.config/monoline"
+  readonly property string cacheDir: Quickshell.env("MONOLINE_CACHE_DIR") || (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/monoline"
+  readonly property string stateDir: Quickshell.env("MONOLINE_STATE_DIR") || Quickshell.env("HOME") + "/.local/state/monoline"
 
   // True once settings.json has been read (or found missing), so nothing acts on the defaults first.
   property bool loaded: false
@@ -23,13 +23,54 @@ Singleton {
   property alias aiOrder: adapter.aiOrder
   property alias aiCodex2Profile: adapter.aiCodex2Profile
   property alias aiInterval: adapter.aiInterval
+  property alias fontSize: adapter.fontSize
+  property alias clock24: adapter.clock24
+  property alias barLeft: adapter.barLeft
+  property alias barCenter: adapter.barCenter
+  property alias barRight: adapter.barRight
 
-  function setFont(id: string): bool {
-    if (!Fonts.find(id)) {
-      console.warn(`unknown font "${id}"; known: ${Fonts.list.map(f => f.id).join(", ")}`);
+  // Bar segments by name, in their default places. Any name may go in any of the three lists.
+  readonly property var segmentNames: ["workspaces", "media", "title", "tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
+  function setFontSize(px: int): bool {
+    if (!(px >= 10 && px <= 24)) { console.warn(`font size ${px} out of range; use 10–24`); return false; }
+    adapter.fontSize = px;
+    return true;
+  }
+  // Show or hide a segment: hiding takes it out of its list; showing puts it back at the end of `side`.
+  function setSegment(name: string, shown: bool, side: string): bool {
+    if (!root.segmentNames.includes(name)) { console.warn(`unknown bar segment "${name}"`); return false; }
+    const lists = { left: [...adapter.barLeft], center: [...adapter.barCenter], right: [...adapter.barRight] };
+    for (const k in lists) lists[k] = lists[k].filter(n => n !== name);
+    if (shown) lists[side in lists ? side : "right"].push(name);
+    adapter.barLeft = lists.left; adapter.barCenter = lists.center; adapter.barRight = lists.right;
+    return true;
+  }
+  // Where a segment goes when it's shown again: its place in the default layout.
+  function defaultSide(name: string): string {
+    return ["workspaces", "media"].includes(name) ? "left" : name === "title" ? "center" : "right";
+  }
+  // Which list a segment is in ("left", "center", "right"), or "" when hidden.
+  function segmentSide(name: string): string {
+    return adapter.barLeft.includes(name) ? "left" : adapter.barCenter.includes(name) ? "center" : adapter.barRight.includes(name) ? "right" : "";
+  }
+  // Move a shown segment one place earlier (-1) or later (+1) within its list.
+  function moveSegment(name: string, d: int): void {
+    const side = root.segmentSide(name);
+    if (!side) return;
+    const key = { left: "barLeft", center: "barCenter", right: "barRight" }[side];
+    const l = [...adapter[key]], i = l.indexOf(name), j = i + d;
+    if (j < 0 || j >= l.length) return;
+    [l[i], l[j]] = [l[j], l[i]];
+    adapter[key] = l;
+  }
+
+  // Any installed family, the bundled "Iosevka", or an old font id.
+  function setFont(family: string): bool {
+    if (!Fonts.known(family)) {
+      console.warn(`unknown font "${family}": not an installed family (see listFonts)`);
       return false;
     }
-    adapter.font = id;
+    adapter.font = family;
     return true;
   }
 
@@ -68,7 +109,7 @@ Singleton {
 
     JsonAdapter {
       id: adapter
-      property string font: "iosevka"
+      property string font: "Iosevka"
       property string launcherLook: "fzf"
       property bool coffee: false
       property real barOpacity: 0.85
@@ -79,6 +120,11 @@ Singleton {
       property string aiOrder: "claude,codex,codex2,antigravity,opencode"
       property string aiCodex2Profile: ""
       property int aiInterval: 120
+      property int fontSize: 15
+      property bool clock24: true
+      property var barLeft: ["workspaces", "media"]
+      property var barCenter: ["title"]
+      property var barRight: ["tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
     }
   }
 }

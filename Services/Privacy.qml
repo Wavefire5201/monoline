@@ -40,12 +40,22 @@ Singleton {
   Connections { target: Pipewire.nodes; function onValuesChanged() { debounce.restart(); } }
   Connections { target: Pipewire.links; function onValuesChanged() { debounce.restart(); } }
   Timer { id: debounce; interval: 200; onTriggered: root.update() }
+  Connections { target: Pipewire; function onReadyChanged() { debounce.restart(); } }
+  Component.onCompleted: debounce.restart()
 
-  // Camera: which processes hold a /dev/video* capture node open.
+  // Camera: which processes hold a capture node (/dev/videoN, not a metadata node) open. The node list is
+  // read once a minute (hotplug); with no camera nothing else runs. One /proc pass covers every node.
+  property var camNodes: []
+  Process {
+    id: camList
+    command: ["sh", "-c", 'for d in /sys/class/video4linux/video*; do [ -e "$d/name" ] && grep -qv Metadata "$d/name" && basename "$d"; done']
+    stdout: StdioCollector { onStreamFinished: { root.camNodes = text.split("\n").filter(Boolean); if (!root.camNodes.length) root.cam = []; } }
+  }
+  Timer { interval: 60000; repeat: true; running: true; triggeredOnStart: true; onTriggered: camList.running = true }
   Process {
     id: camProc
-    command: ["sh", "-c", "for d in /sys/class/video4linux/video*; do [ -e \"$d/name\" ] && grep -qv Metadata \"$d/name\" && find /proc/[0-9]*/fd -lname \"/dev/$(basename \"$d\")\" 2>/dev/null; done | cut -d/ -f3 | xargs -r ps -o comm= -p | sort -u"]
+    command: ["sh", "-c", 'n=""; for v; do n="$n${n:+ -o }-lname /dev/$v"; done; find /proc/[0-9]*/fd \( $n \) 2>/dev/null | cut -d/ -f3 | xargs -r ps -o comm= -p | sort -u', "sh"].concat(root.camNodes)
     stdout: StdioCollector { onStreamFinished: root.cam = text.split("\n").filter(Boolean) }
   }
-  Timer { interval: 5000; repeat: true; running: true; triggeredOnStart: true; onTriggered: { camProc.running = true; root.update(); } }
+  Timer { interval: 5000; repeat: true; running: root.camNodes.length > 0; triggeredOnStart: true; onTriggered: camProc.running = true }
 }

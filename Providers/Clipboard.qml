@@ -21,11 +21,25 @@ Scope {
   readonly property string metaPath: Settings.stateDir + "/clip-meta.tsv"
   readonly property string thumbDir: Settings.cacheDir + "/clip"
   signal changed()
+  signal removed()  // an entry went: the launcher redraws now instead of with the batched refresh
+  signal listed()   // the order changed (a fresh list, an entry used): redraw now, not batched
   readonly property int prefetch: 12
 
   function preview(x): void { if (x.url && !LinkMeta.skipReason(x.url)) LinkPreview.request(x.url); }
 
-  function refresh(): void { if (!list.running) list.running = true; }
+  function refresh(): void { if (!list.running) list.running = true; else again = true; }
+  property bool again: false  // a refresh asked for while one runs: list once more when it lands
+  // Pasted or copied: it goes to the top now, as cliphist will put it once the wl-paste hook stores it.
+  function used(x): void {
+    // By id: a list that landed since the launcher drew the row holds a new object for it.
+    const cur = root.entries.find(e => e.id === x.id);
+    if (!cur || cur.pinned || root.entries.find(e => !e.pinned) === cur) return;
+    const rest = root.entries.filter(e => e !== cur);
+    root.entries = rest.filter(e => e.pinned).concat([cur], rest.filter(e => !e.pinned));
+    root.listed();
+  }
+  // clip-store appends a line per copy: list again, so the next open is already current.
+  FileView { path: root.metaPath; watchChanges: true; printErrors: false; onFileChanged: root.refresh() }
 
   // Rescore only the hits of the longest searched prefix, unless entries or link cards changed since.
   readonly property var narrow: Fuzzy.narrow()
@@ -86,7 +100,8 @@ Scope {
     const [cmd, arg] = root.src(x);
     Quickshell.execDetached(["sh", "-c", `${cmd} ${tail}`, "sh", arg].concat(extra ?? []));
   }
-  function notify(title: string, body: string): void { Quickshell.execDetached(["notify-send", "-a", "hairline", title, body]); }
+  function notify(title: string, body: string): void { Quickshell.execDetached(["notify-send", "-a", "monoline", title, body]); }
+  function tilde(path: string): string { const h = Quickshell.env("HOME"); return path.startsWith(h + "/") ? "~" + path.slice(h.length) : path; }
   function stamp(): string { return new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"); }
 
   // Actions per kind. key: the shortcut that runs it from the list (↵ is the row's own run); keep: stays
@@ -95,8 +110,8 @@ Scope {
     const id = "clip:" + x.id;
     const d = root.details[x.id];
     const a = (name, title, key, run, keep) => ({ id: `${id}:${name}`, title, key, run, keep: !!keep });
-    const paste = a("paste", "paste", "↵", () => root.fileOf(x) ? Paste.file(root.fileOf(x)) : Paste.clip(x.id));
-    const copy = a("copy", "copy", "⇧↵", () => root.copy(x));
+    const paste = a("paste", "paste", "↵", () => { root.fileOf(x) ? Paste.file(root.fileOf(x)) : Paste.clip(x.id); root.used(x); });
+    const copy = a("copy", "copy", "⇧↵", () => { root.copy(x); root.used(x); });
     const pin = a("pin", x.pinned ? "unpin" : "pin to the top", "^s", () => root.togglePin(x), true);
     const del = a("delete", "delete from history", "^x", () => root.remove(x), true);
     const pinned = x.pinned ? { badge: "pinned" } : {};
@@ -110,15 +125,18 @@ Scope {
                    image: d?.full ?? thumb, imageW: x.image.w, imageH: x.image.h,
                    rows: root.rows(x, [["type", `image (${x.image.fmt})`], ["dimensions", `${x.image.w}×${x.image.h}`], ["size", x.image.size]]) },
         run: paste.run,
-        actions: [paste, copy,
-          a("edit", "edit in satty (copies the result)", "^e", () => root.sh(x, '> "$2" && satty --filename "$2" --copy-command wl-copy --actions-on-enter save-to-clipboard --early-exit; rm -f "$2"', [`${root.thumbDir}/edit-${Date.now()}.png`])),
-          a("view", "open in image viewer", "^o", () => root.sh(x, '> "$2" && imv "$2"; rm -f "$2"', [`${root.thumbDir}/view-${Date.now()}.png`])),
-          a("save", "save to ~/Pictures", "^w", () => {
-            const f = `${Quickshell.env("HOME")}/Pictures/clip-${root.stamp()}.png`;
-            root.sh(x, '| magick - "png:$2" && notify-send -a hairline "saved" "$2"', [f]);
-          }),
-          a("ocr", "copy the text in it (OCR)", "^r", () => root.sh(x, '| tesseract - - 2>/dev/null | sed "/^\\s*$/d" | wl-copy && notify-send -a hairline "copied the text" "from the image"')),
-          pin, del],
+        actions: [paste, copy].concat(Tools.has("satty") ? [
+          a("edit", "edit in satty (copies the result)", "^e", () => root.sh(x, '> "$2" && satty --filename "$2" --copy-command wl-copy --actions-on-enter save-to-clipboard --early-exit; rm -f "$2"', [`${root.thumbDir}/edit-${Date.now()}.png`]))] : []).concat([
+          // imv if installed, else the desktop's default viewer (the file stays: xdg-open returns at once).
+          a("view", Tools.has("imv") ? "open in imv" : "open in image viewer", "^o", () => Tools.has("imv")
+            ? root.sh(x, '> "$2" && imv "$2"; rm -f "$2"', [`${root.thumbDir}/view-${Date.now()}.png`])
+            : root.sh(x, '> "$2" && xdg-open "$2"', [`${root.thumbDir}/view-${Date.now()}.png`])),
+          a("save", `save to ${root.tilde(Tools.pictures)}`, "^w", () => {
+            const f = `${Tools.pictures}/clip-${root.stamp()}.png`;
+            root.sh(x, '| magick - "png:$2" && notify-send -a monoline "saved" "$2"', [f]);
+          })]).concat(Tools.has("tesseract") ? [
+          a("ocr", "copy the text in it (OCR)", "^r", () => root.sh(x, '| tesseract - - 2>/dev/null | sed "/^\\s*$/d" | wl-copy && notify-send -a monoline "copied the text" "from the image"'))] : []).concat([
+          pin, del]),
       }, pinned);
     }
     if (x.url) {
@@ -159,9 +177,10 @@ Scope {
       actions: [paste, copy,
         a("editor", "open in editor", "^e", () => {
           const f = `${root.thumbDir}/edit-${Date.now()}.txt`;
-          root.sh(x, '> "$2" && ${TERMINAL:-kitty} -e ${EDITOR:-nvim} "$2"', [f]);
+          // $EDITOR in $TERMINAL (kitty if unset); with neither, the desktop's default app for text.
+          root.sh(x, '> "$2" && t=${TERMINAL:-kitty} && if command -v "$t" >/dev/null; then "$t" -e ${EDITOR:-vi} "$2"; else xdg-open "$2"; fi', [f]);
         }),
-        a("save", "save to ~/Downloads", "^w", () => root.sh(x, '> "$2" && notify-send -a hairline "saved" "$2"', [`${Quickshell.env("HOME")}/Downloads/clip-${root.stamp()}.txt`])),
+        a("save", `save to ${root.tilde(Tools.downloads)}`, "^w", () => root.sh(x, '> "$2" && notify-send -a monoline "saved" "$2"', [`${Tools.downloads}/clip-${root.stamp()}.txt`])),
         pin, del].concat(fromApp),
     }, pinned);
   }
@@ -195,13 +214,6 @@ Scope {
         root.changed();
       }
     }
-  }
-
-  // satty on a decoded copy; its Enter/copy puts the edited image on the clipboard (a new entry).
-  function edit(id: string): void {
-    Quickshell.execDetached(["sh", "-c",
-      'f=$(mktemp --suffix=.png) || exit 1; cliphist decode "$1" > "$f" && satty --filename "$f" --copy-command wl-copy --actions-on-enter save-to-clipboard --early-exit; rm -f "$f"',
-      "sh", id]);
   }
 
   function copy(x): void { root.sh(x, "| wl-copy"); }
@@ -245,10 +257,11 @@ Scope {
       root.pins = root.pins.filter(p => p.key !== x.raw);
       root.savePins();
     }
-    if (x.file) { root.entries = root.entries.filter(e => e.id !== x.id); root.changed(); return; }
+    if (x.file) { root.entries = root.entries.filter(e => e.id !== x.id); root.removed(); root.changed(); return; }
     root.gone[x.id + "\t" + x.raw] = Date.now();
     Quickshell.execDetached(["sh", "-c", 'printf "%s\\t%s\\n" "$1" "$2" | cliphist delete; rm -f "$3" "$4"', "sh", x.id, x.raw, `${root.thumbDir}/${x.id}.png`, `${root.thumbDir}/${x.id}.full.png`]);
     root.entries = root.entries.filter(e => e.id !== x.id);
+    root.removed();
     root.changed();
   }
 
@@ -299,7 +312,9 @@ Scope {
         out.filter(x => x.url).slice(0, root.prefetch).forEach(x => root.preview(x));
         root.makeThumbs(out.filter(x => x.image).slice(0, 40).map(x => x.id));
         root.prune(out.filter(x => x.image).map(x => x.id));
+        root.listed();
         root.changed();
+        if (root.again) { root.again = false; root.refresh(); }
       }
     }
   }

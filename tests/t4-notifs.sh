@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/t4-config HAIRLINE_STATE_DIR=$PWD/.dev/t4-state
+export MONOLINE_CONFIG_DIR=$PWD/.dev/t4-config MONOLINE_STATE_DIR=$PWD/.dev/t4-state
 fail() { echo "FAIL: $*"; exit 1; }
 n() { $D ipc notifications "$@"; }
 toasts() { n toasts; }

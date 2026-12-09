@@ -4,8 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/t6-config HAIRLINE_STATE_DIR=$PWD/.dev/t6-state
-fail() { echo "FAIL: $*"; exit 1; }
+export MONOLINE_CONFIG_DIR=$PWD/.dev/t6-config MONOLINE_STATE_DIR=$PWD/.dev/t6-state
+fail() { echo "FAIL: $* (lines ${BASH_LINENO[*]})"; exit 1; }
 L() { $D ipc launcher "$@"; }
 waitfor() { local cond=$1 msg=$2; for _ in $(seq 1 40); do eval "$cond" && return 0; sleep 0.1; done; fail "$msg"; }
 # x y of a layer surface on HL-TEST, in output-local coordinates.
@@ -16,16 +16,16 @@ errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assig
 # A desktop entry whose Exec leaves a marker file.
 data=$PWD/.dev/t6-data
 mkdir -p "$data/applications"
-cat > "$data/applications/hairline-test.desktop" <<EOF
+cat > "$data/applications/monoline-test.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Hairline Test App
+Name=Monoline Test App
 Comment=launcher test target
 Exec=touch $PWD/.dev/t6-launched
 Icon=kitty
 EOF
 export XDG_DATA_DIRS=$data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
-rm -rf "$HAIRLINE_STATE_DIR" "$HAIRLINE_CONFIG_DIR" .dev/t6-launched
+rm -rf "$MONOLINE_STATE_DIR" "$MONOLINE_CONFIG_DIR" .dev/t6-launched
 
 $D run
 errors
@@ -34,19 +34,19 @@ errors
 # fzf look: type, Enter launches, usage recorded, launcher closes.
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "toggle did not open the launcher"
-$D type 'hairline test'
-waitfor '[[ $(L results | head -1) == "Hairline Test App" ]]' "typing did not filter to the test app (got: $(L results | head -3 | tr '\n' '|'))"
+$D type 'monoline test'
+waitfor '[[ $(L results | head -1) == "Monoline Test App" ]]' "typing did not filter to the test app (got: $(L results | head -3 | tr '\n' '|'))"
 $D shot .dev/t6-fzf.png
 $D type -k Return
 waitfor '[[ -f .dev/t6-launched ]]' "Enter did not launch the app"
 waitfor '[[ $(L isOpen) == false ]]' "launcher stayed open after launching"
-waitfor 'jq -e ".\"hairline-test\".count == 1" "$HAIRLINE_STATE_DIR/usage.json" >/dev/null 2>&1' "usage not recorded"
+waitfor 'jq -e ".\"monoline-test\".count == 1" "$MONOLINE_STATE_DIR/usage.json" >/dev/null 2>&1' "usage not recorded"
 
 # With many results the first row is highlighted (sample its background right of the title).
 # Re-shoot while Hyprland's layer fade-in finishes.
 highlighted() {
   local lx ly px
-  read -r lx ly < <(nested_layer hairline-launcher)
+  read -r lx ly < <(nested_layer monoline-launcher)
   for _ in $(seq 1 8); do
     $D shot .dev/t6-sel.png
     px=$(magick .dev/t6-sel.png -format "%[hex:p{$((lx + 300)),$((ly + 70))}]" info:)
@@ -67,7 +67,7 @@ waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
 [[ $(L query) == "" ]] || fail "query not reset on reopen: '$(L query)'"
-[[ $(L results | head -1) == "Hairline Test App" ]] || fail "most-used app not first for an empty query"
+[[ $(L results | head -1) == "Monoline Test App" ]] || fail "most-used app not first for an empty query"
 $D type -k Escape
 waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
 
@@ -152,7 +152,7 @@ errors
 # RAM after 5 cycles.
 for _ in 1 2 3 4 5; do L toggle; sleep 0.4; $D type 'fi'; sleep 0.3; $D type -k Escape; sleep 0.3; done
 sleep 3
-qpid=$(pgrep -g "$(cat .dev/qs.pgid)" -x qs)
+qpid=$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')
 awk '/^Pss:/{p=$2}/^Private_Clean:/{u+=$2}/^Private_Dirty:/{u+=$2}END{printf "RAM after 5 launcher cycles: USS %.1f MB  PSS %.1f MB\n",u/1024,p/1024}' /proc/$qpid/smaps_rollup
 # The incremental JS GC (Qt 6.8+) lets the heap balloon to 50-110 MB under launcher typing and never
 # gives it back; shell.qml turns it off. Guard the heap, not total USS (that varies with the desktop).

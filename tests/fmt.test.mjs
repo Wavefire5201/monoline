@@ -18,6 +18,9 @@ eq("elide long", F.elide("a".repeat(12), 10), "aaaaaaaaa…");
 eq("elide null", F.elide(null, 10), "");
 eq("pct", F.pct(0.416), "42%");
 eq("clock", F.clock(new Date(2026, 11, 7, 9, 5)), "mon 07 09:05");
+eq("clock 12h morning", F.clock(new Date(2026, 11, 7, 9, 5), true), "mon 07 9:05am");
+eq("clock 12h noon", F.clock(new Date(2026, 11, 7, 12, 30), true), "mon 07 12:30pm");
+eq("clock 12h midnight", F.clock(new Date(2026, 11, 7, 0, 1), true), "mon 07 12:01am");
 // Calendar: ISO weeks, Monday first, always 6 rows.
 eq("isoWeek mid-year", F.isoWeek(new Date(2026, 11, 7)), 50);
 eq("isoWeek jan 1 2027 is week 53 of 2026", F.isoWeek(new Date(2027, 0, 1)), 53);

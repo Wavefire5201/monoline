@@ -28,8 +28,10 @@ function pct(frac) {
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 function pad2(n) { return String(n).padStart(2, "0"); }
 
-function clock(d) {
-  return `${DAYS[d.getDay()]} ${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+// "mon 07 19:52", or with h12 "mon 07 7:52pm".
+function clock(d, h12) {
+  const day = `${DAYS[d.getDay()]} ${pad2(d.getDate())} `, h = d.getHours(), m = pad2(d.getMinutes());
+  return h12 ? `${day}${h % 12 || 12}:${m}${h < 12 ? "am" : "pm"}` : `${day}${pad2(h)}:${m}`;
 }
 
 var MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september",

@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/t5-config HAIRLINE_STATE_DIR=$PWD/.dev/t5-state
+export MONOLINE_CONFIG_DIR=$PWD/.dev/t5-config MONOLINE_STATE_DIR=$PWD/.dev/t5-state
 fail() { echo "FAIL: $*"; exit 1; }
 osd() { $D ipc osd visible; }
 # Hex colours within 6 per channel (compositor fades and blending round).
@@ -41,7 +41,7 @@ $D ipc osd flash mic
 for kind in mic vol; do
   $D ipc osd flash $kind; sleep 0.5  # past any compositor fade-in
   read -r x y w h < <(source .dev/nested.env; export HYPRLAND_INSTANCE_SIGNATURE
-    hyprctl layers -j | jq -r '.["HL-TEST"].levels[][] | select(.namespace == "hairline-osd") | "\(.x - 3000) \(.y) \(.w) \(.h)"' | head -1)
+    hyprctl layers -j | jq -r '.["HL-TEST"].levels[][] | select(.namespace == "monoline-osd") | "\(.x - 3000) \(.y) \(.w) \(.h)"' | head -1)
   $D shot .dev/t5-border.png
   # Hyprland's layer geometry can lag a resize by a few px (the box is centred in the old size), so look
   # for each border within 4 px inward of the reported edge.

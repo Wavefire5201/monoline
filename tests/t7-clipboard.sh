@@ -5,15 +5,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
-export HAIRLINE_CONFIG_DIR=$PWD/.dev/t7-config HAIRLINE_STATE_DIR=$PWD/.dev/t7-state HAIRLINE_CACHE_DIR=$PWD/.dev/t7-cache
+export MONOLINE_CONFIG_DIR=$PWD/.dev/t7-config MONOLINE_STATE_DIR=$PWD/.dev/t7-state MONOLINE_CACHE_DIR=$PWD/.dev/t7-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t7-clip/db
 fail() { echo "FAIL: $*"; exit 1; }
 L() { $D ipc launcher "$@"; }
 waitfor() { local cond=$1 msg=$2 n=${3:-40}; for _ in $(seq 1 "$n"); do eval "$cond" && return 0; sleep 0.25; done; fail "$msg"; }
 errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 
-rm -rf .dev/t7-clip "$HAIRLINE_CACHE_DIR" "$HAIRLINE_STATE_DIR"; mkdir -p .dev/t7-clip
-printf 'hello from hairline\nsecond line' | cliphist store
+rm -rf .dev/t7-clip "$MONOLINE_CACHE_DIR" "$MONOLINE_STATE_DIR"; mkdir -p .dev/t7-clip
+printf 'hello from monoline\nsecond line' | cliphist store
 magick -size 320x180 gradient:'#1db954-#0b3d24' png:- | cliphist store
 printf 'https://example.com/' | cliphist store
 long='https://example.com/a/really/long/path/that/goes/on/and/on/well/past/the/preview/pane/width/index.html'
@@ -27,7 +27,7 @@ waitfor '[[ $(L results | wc -l) == 4 ]]' "want 4 clipboard rows, got: $(L resul
 # Newest first: long link, link, image, text. A long URL stays inside the preview pane.
 waitfor '[[ $(L previewFits) == true ]]' "long URL overflows the preview header" 12
 [[ $(L results | sed -n 3p) == image* ]] || fail "second row should be the image: $(L results | tr '\n' '|')"
-waitfor '[[ -n $(fd -e png . "$HAIRLINE_CACHE_DIR/clip" 2>/dev/null) ]]' "no image thumbnail written"
+waitfor '[[ -n $(fd -e png . "$MONOLINE_CACHE_DIR/clip" 2>/dev/null) ]]' "no image thumbnail written"
 
 # Link card (network).
 if curl -s --max-time 5 -o /dev/null https://example.com/; then
@@ -49,19 +49,19 @@ $D shot .dev/t7-fzf.png
 
 # Filter and copy.
 $D type 'hello'
-waitfor '[[ $(L results | head -1) == "hello from hairline"* ]]' "filter did not find the text entry"
+waitfor '[[ $(L results | head -1) == "hello from monoline"* ]]' "filter did not find the text entry"
 $D type -k Return
 waitfor '[[ $(L isOpen) == false ]]' "launcher stayed open after copying"
 # The copy runs detached (cliphist decode | wl-copy), so give it a moment.
 paste() { (source .dev/nested.env; WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2>/dev/null) || true; }
-waitfor '[[ $(paste) == $'"'"'hello from hairline\nsecond line'"'"' ]]' "clipboard holds '$(paste)'" 8
+waitfor '[[ $(paste) == $'"'"'hello from monoline\nsecond line'"'"' ]]' "clipboard holds '$(paste)'" 8
 sleep 0.5  # Enter pastes: let its Ctrl+V go out before the launcher opens again
 
 # The run mode shows clipboard matches under their own section.
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "launcher did not open"
 $D type 'hello from'
-waitfor '[[ $(L results) == *"hello from hairline"* ]]' "run mode did not include the clipboard match"
+waitfor '[[ $(L results) == *"hello from monoline"* ]]' "run mode did not include the clipboard match"
 $D type -k Escape
 # Deleting an image entry deletes its thumbnail; thumbnails of entries gone from cliphist are pruned.
 # Open the actions list and run the one whose title starts with $1.
@@ -72,8 +72,8 @@ pick() {
   [[ $(L actionTitle) == "$1"* ]] || fail "no '$1' action: $(L actionTitles | tr '\n' '|')"
   $D type -k Return
 }
-thumbs() { fd -e png -E '*.full.png' . "$HAIRLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }  # row thumbnails
-fulls() { fd -g '*.full.png' . "$HAIRLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }  # full decodes for the preview
+thumbs() { fd -e png -E '*.full.png' . "$MONOLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }  # row thumbnails
+fulls() { fd -g '*.full.png' . "$MONOLINE_CACHE_DIR/clip" 2>/dev/null | wc -l; }  # full decodes for the preview
 magick -size 64x64 xc:'#d699b6' png:- | cliphist store
 L open clip
 waitfor '[[ $(thumbs) == 2 ]]' "want 2 thumbnails, have $(thumbs)"
@@ -122,7 +122,7 @@ L close
 
 # Super+V toggles: the second press closes; a press in another mode switches to the clipboard.
 nested() { (set -a; source .dev/nested.env; "$@"); }
-global() { nested hyprctl dispatch "hl.dsp.global(\"hairline:$1\")" >/dev/null; }
+global() { nested hyprctl dispatch "hl.dsp.global(\"monoline:$1\")" >/dev/null; }
 global clipboard; waitfor '[[ $(L isOpen) == true && $(L mode) == clip ]]' "Super+V did not open the clipboard"
 global clipboard; waitfor '[[ $(L isOpen) == false ]]' "a second Super+V did not close it"
 L open ""; global clipboard; waitfor '[[ $(L mode) == clip && $(L isOpen) == true ]]' "Super+V from run mode did not switch to the clipboard"
@@ -193,7 +193,7 @@ cliphist list | grep -F 'pin me' | cliphist delete
 L open clip
 waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pinned entry lost when cliphist dropped it: $(L results | head -1)"
 $D type -k Return
-waitfor '[[ $(paste) == "pin me" ]]' "pasting a pin kept only in the backup gave '$(paste)' (open=$(L isOpen) top=$(L results | head -1) pins=$(ls $HAIRLINE_STATE_DIR/pins | tr '\n' ' '))" 8
+waitfor '[[ $(paste) == "pin me" ]]' "pasting a pin kept only in the backup gave '$(paste)' (open=$(L isOpen) top=$(L results | head -1) pins=$(ls $MONOLINE_STATE_DIR/pins | tr '\n' ' '))" 8
 L open clip
 waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pin not on top after reopening"
 $D type -M ctrl s -m ctrl

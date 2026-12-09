@@ -8,7 +8,10 @@ Singleton {
   id: root
 
   readonly property int focusedId: Hyprland.focusedWorkspace?.id ?? 1
+  // activeToplevel only follows focus events, so right after a (re)start fall back to the client
+  // Hyprland lists as most recently focused, while it's on the focused workspace.
   readonly property var toplevel: Hyprland.activeToplevel
+      ?? Hyprland.toplevels.values.find(t => t.lastIpcObject?.focusHistoryID === 0 && t.workspace && t.workspace === Hyprland.focusedWorkspace) ?? null
   readonly property string appId: toplevel?.wayland?.appId ?? toplevel?.lastIpcObject?.class ?? ""
   readonly property string title: toplevel?.title ?? ""
 
@@ -19,6 +22,16 @@ Singleton {
     return Array.from({ length: n }, (_, i) => i + 1);
   }
 
+  // With several monitors each bar shows its own monitor's workspaces and only its own window title.
+  readonly property bool multi: Hyprland.monitors.values.length > 1
+  function idsFor(monitor): var {
+    if (!root.multi || !monitor) return root.ids;
+    const own = Hyprland.workspaces.values.filter(w => w.id > 0 && w.monitor === monitor).map(w => w.id);
+    const act = monitor.activeWorkspace?.id ?? 0;
+    return [...new Set(own.concat(act > 0 ? [act] : []))].sort((a, b) => a - b);
+  }
+  function activeOn(monitor): int { return root.multi && monitor ? (monitor.activeWorkspace?.id ?? 0) : root.focusedId; }
+  function titleOn(monitor): bool { return !root.multi || !monitor || root.toplevel?.workspace?.monitor === monitor; }
   function workspace(id: int): var { return Hyprland.workspaces.values.find(w => w.id === id) ?? null; }
   function occupied(id: int): bool { return (root.workspace(id)?.toplevels?.values?.length ?? 0) > 0; }
   function focus(id: int): void { Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`); }

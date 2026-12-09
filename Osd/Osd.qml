@@ -7,7 +7,8 @@ import qs.Services
 import qs.Widgets
 import "../Helpers/Fmt.js" as Fmt
 
-// "vol ████████████░░░░░░░░ 62%" in a green hairline box, bottom centre of the focused screen.
+// "vol ████████████░░░░░░░░ 62%" in a green hairline box, bottom centre of the focused screen;
+// "bri …" in yellow after a brightness step.
 // Shows on changes to the default sink's volume/mute or the default source's mute, from any source
 // (keys, pavucontrol, wpctl). Values seen while a default node is (re)bound don't count, so startup
 // and device switches stay quiet.
@@ -15,11 +16,13 @@ PanelWindow {
   id: root
   property string kind: "vol"
   readonly property bool shown: visible
+  readonly property real value: kind === "bri" ? Brightness.level : Audio.volume
+  readonly property bool muted: kind === "mic" ? Audio.micMuted : kind === "vol" && Audio.muted
   readonly property string text: kind === "mic"
       ? "mic " + (Audio.micMuted ? "muted" : "on")
-      : Audio.muted ? "vol muted"
-      : `vol ${meter.on}${meter.off} ${Math.round(Audio.volume * 100)}%`
-  readonly property var meter: Fmt.meter(Audio.volume, 20)
+      : muted ? "vol muted"
+      : `${kind} ${meter.on}${meter.off} ${Math.round(value * 100)}%`
+  readonly property var meter: Fmt.meter(value, 20)
 
   screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
   anchors.bottom: true
@@ -29,12 +32,12 @@ PanelWindow {
   visible: false
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
-  WlrLayershell.namespace: "hairline-osd"
+  WlrLayershell.namespace: "monoline-osd"
   WlrLayershell.layer: WlrLayer.Overlay
   mask: Region {}  // never takes input
 
   function show(kind: string): void {
-    if (Date.now() < Audio.quietUntil) return;  // changed on the bar
+    if (kind !== "bri" && Date.now() < Audio.quietUntil) return;  // changed on the bar
     root.kind = kind;
     root.visible = true;
     hide.restart();
@@ -54,6 +57,7 @@ PanelWindow {
     function onMutedChanged() { if (root.armed) root.show("vol"); }
     function onMicMutedChanged() { if (root.armed) root.show("mic"); }
   }
+  Connections { target: Brightness; function onStepped() { root.show("bri"); } }
   Component.onCompleted: arm.start()
 
   Rectangle {
@@ -62,24 +66,24 @@ PanelWindow {
     implicitWidth: Math.ceil(row.implicitWidth) + 28
     implicitHeight: Math.ceil(row.implicitHeight) + 16
     color: Theme.bg
-    border { width: 1; color: (root.kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.red : Theme.green }
+    border { width: 1; color: root.muted ? Theme.red : root.kind === "bri" ? Theme.yellow : Theme.green }
 
     Row {
       id: row
       anchors.centerIn: parent
       T { text: root.kind; color: Theme.dim }
       T {
-        visible: root.kind === "vol" && !Audio.muted
-        text: " " + root.meter.on; color: Theme.green
+        visible: root.kind !== "mic" && !root.muted
+        text: " " + root.meter.on; color: root.kind === "bri" ? Theme.yellow : Theme.green
       }
       T {
-        visible: root.kind === "vol" && !Audio.muted
+        visible: root.kind !== "mic" && !root.muted
         text: root.meter.off; color: Theme.faint
       }
       T {
         text: root.kind === "mic" ? (Audio.micMuted ? " muted" : " on")
-            : Audio.muted ? " muted" : ` ${Math.round(Audio.volume * 100)}%`
-        color: (root.kind === "mic" ? Audio.micMuted : Audio.muted) ? Theme.red : Theme.fg
+            : root.muted ? " muted" : ` ${Math.round(root.value * 100)}%`
+        color: root.muted ? Theme.red : Theme.fg
       }
     }
   }

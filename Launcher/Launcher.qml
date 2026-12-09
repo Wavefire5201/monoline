@@ -56,7 +56,7 @@ PanelWindow {
   implicitHeight: view.item?.implicitHeight ?? 1
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
-  WlrLayershell.namespace: "hairline-launcher"
+  WlrLayershell.namespace: "monoline-launcher"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: kb  // see the handoff above
   mask: shown ? null : noInput
@@ -78,7 +78,7 @@ PanelWindow {
     if (!a) return false;
     a.run();
     if (!a.keep) root.close();
-    else model.actionsOpen = false;
+    else model.kept();
     return true;
   }
 
@@ -101,11 +101,21 @@ PanelWindow {
     e.accepted = true;
   }
 
+  // Click outside closes. Hyprland sometimes drops a grab in the same instant it's armed, while the
+  // keyboard focus is still landing: that one is armed again a frame later instead of closing.
   HyprlandFocusGrab {
+    id: grab
     windows: [root]
-    active: root.shown && root.settled
-    onCleared: root.close()
+    property real armedAt: 0
+    property int retries: 0
+    function arm(): void { armedAt = Date.now(); active = true; }
+    onCleared: {
+      if (root.shown && Date.now() - armedAt < 50 && retries < 5) { retries++; rearm.restart(); }
+      else root.close();
+    }
   }
+  Timer { id: rearm; interval: 16; onTriggered: if (root.settled) grab.arm() }
+  onSettledChanged: { if (settled) { grab.retries = 0; grab.arm(); } else grab.active = false; }
 
   Model { id: model }
 
