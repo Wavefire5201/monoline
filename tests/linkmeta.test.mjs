@@ -1,4 +1,4 @@
-// Ported from noctalia-v4 Scripts/dev/test-linkmeta.mjs (same cases).
+// Which copied URLs get a link card, and what the card shows.
 import { loadQmlJs, eq, done } from "./qmljs.mjs";
 const L = loadQmlJs("../Helpers/LinkMeta.js");
 const check = eq;

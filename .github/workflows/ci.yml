@@ -1,0 +1,14 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    # Arch, like the machines this runs on: ImageMagick 7 (`magick`) and current node/python.
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed git nodejs python jq imagemagick librsvg libqalculate
+      - uses: actions/checkout@v7
+      - run: tests/run.sh --unit

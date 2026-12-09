@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../Helpers/LinkMeta.js" as LinkMeta
 
-// Link cards (ported from noctalia-v4): page title, description, site, OG image and favicon for a
+// Link cards: page title, description, site, OG image and favicon for a
 // copied URL. Fetches go through scripts/link-fetch.py, which resolves every host and redirect hop,
 // refuses non-public addresses and pins the checked IP for curl. Callers check LinkMeta.skipReason()
 // first: one-time/secret links are never fetched. Images land in <cacheDir>/link-previews/, pruned

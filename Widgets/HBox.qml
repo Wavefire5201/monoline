@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Theme
 
-// The B box: 1px accent border with the title cut into the top edge ("── vesktop · now ──").
+// A 1px accent border with the title cut into the top edge ("── vesktop · now ──").
 Item {
   id: root
   property string title: ""

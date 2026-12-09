@@ -6,7 +6,7 @@ import qs.Services
 import qs.Widgets
 import "../Helpers/Markup.js" as Markup
 
-// One notification in B style: "vesktop · 21:04" cut into the border, summary in aqua, body, then
+// One notification: "vesktop · 21:04" cut into the border, summary in aqua, body, then
 // "[r] reply  [d] dismiss". Clicking the body runs the default action.
 HBox {
   id: card

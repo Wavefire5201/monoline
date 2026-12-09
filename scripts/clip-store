@@ -2,8 +2,8 @@
 # wl-paste --watch hook: store the clipboard in cliphist like `cliphist store`, then note when it was
 # copied, from which app (the focused window's class; never its title, which can hold secrets) and,
 # for text, its size. hairline's clipboard preview shows these.
-#   wl-paste --type text  --watch ~/development/hairline/scripts/clip-store
-#   wl-paste --type image --watch ~/development/hairline/scripts/clip-store
+#   wl-paste --type text  --watch /path/to/hairline/scripts/clip-store
+#   wl-paste --type image --watch /path/to/hairline/scripts/clip-store
 # One line per copy in $HAIRLINE_STATE_DIR/clip-meta.tsv: id, epoch, class, chars, words, lines.
 # Sensitive (password manager) and clear events go to cliphist as they are and leave no line.
 state=${HAIRLINE_STATE_DIR:-$HOME/.local/state/hairline}

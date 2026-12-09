@@ -12,6 +12,8 @@ Singleton {
   readonly property string cacheDir: Quickshell.env("HAIRLINE_CACHE_DIR") || (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/hairline"
   readonly property string stateDir: Quickshell.env("HAIRLINE_STATE_DIR") || Quickshell.env("HOME") + "/.local/state/hairline"
 
+  // True once settings.json has been read (or found missing), so nothing acts on the defaults first.
+  property bool loaded: false
   property alias font: adapter.font
   property alias launcherLook: adapter.launcherLook
   property alias coffee: adapter.coffee
@@ -61,7 +63,8 @@ Singleton {
     watchChanges: true
     onFileChanged: reload()
     onAdapterUpdated: if (path) writeAdapter()
-    onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter(); }
+    onLoaded: root.loaded = true
+    onLoadFailed: err => { if (err === FileViewError.FileNotFound) writeAdapter(); root.loaded = true; }
 
     JsonAdapter {
       id: adapter
@@ -71,9 +74,10 @@ Singleton {
       property real barOpacity: 0.85
       // What "100 usd" converts to in the launcher (ISO codes, in this order).
       property var currencies: ["USD", "EUR", "JPY", "GBP", "CNY"]
-      property string aiCollector: Quickshell.env("HOME") + "/.config/noctalia/plugins/ai-usage-lite/collector.py"
+      // AI usage segment: off until aiCollector names a collector script (run with `uv run --script`).
+      property string aiCollector: ""
       property string aiOrder: "claude,codex,codex2,antigravity,opencode"
-      property string aiCodex2Profile: "power"
+      property string aiCodex2Profile: ""
       property int aiInterval: 120
     }
   }

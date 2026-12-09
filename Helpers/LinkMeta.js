@@ -1,6 +1,6 @@
 .pragma library
 
-// Ported from noctalia-v4 (same author). Link cards for the clipboard preview: decide whether a copied URL is safe to fetch, and pull
+// Link cards for the clipboard preview: decide whether a copied URL is safe to fetch, and pull
 // title/description/image/site/favicon out of the page's HTML. Pure JS (no QML), so node can test it.
 
 // A single http(s) URL and nothing else, or null

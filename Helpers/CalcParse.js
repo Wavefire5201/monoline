@@ -1,6 +1,6 @@
 .pragma library
 
-// Ported from noctalia-v4 (same author). Turns what someone types in the launcher into one calculator request:
+// Turns what someone types in the launcher into one calculator request:
 //   { kind: "qalc", expr }                       evaluate with qalculate
 //   { kind: "crypto", coin, amount, to }         <amount> <coin> [to <fiat>]
 //   { kind: "crypto", coin, amount, from, reverse: true }   <amount> <fiat> to <coin>

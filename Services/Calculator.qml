@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "../Helpers/CalcParse.js" as CalcParse
 
-// Answers requests parsed by Helpers/CalcParse.js (ported from noctalia-v4's CalculatorService):
+// Answers requests parsed by Helpers/CalcParse.js:
 //  qalc    one `qalc -f -` started on the first maths query (~0.5 s), then ~1 ms per answer
 //  time    `date` with TZ from `timedatectl list-timezones`
 //  crypto  CoinGecko simple price, stock: Yahoo Finance chart meta (no keys; one minute cache)

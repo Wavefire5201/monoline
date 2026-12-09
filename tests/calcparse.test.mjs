@@ -1,4 +1,4 @@
-// Ported from noctalia-v4 Scripts/dev/test-calcparse.mjs: parse typical launcher input, run the qalc
+// Parse typical launcher input, run the qalc
 // expressions through a real `qalc -f -`, and apply acceptQalc.
 import { execFileSync } from "node:child_process";
 import { loadQmlJs, done } from "./qmljs.mjs";

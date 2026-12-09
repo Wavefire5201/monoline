@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// AI plan usage from the ai-usage-lite collector (uv PEP-723 script). providers: [{id, ok, pct, className, tooltip}].
+// AI plan usage from an optional collector (a uv PEP-723 script named by the aiCollector setting). providers: [{id, ok, pct, className, tooltip}].
 Singleton {
   id: root
 
@@ -13,7 +13,10 @@ Singleton {
 
   readonly property var labels: ({ claude: "cl", codex: "cx", codex2: "cx²", antigravity: "ag", opencode: "go" })
 
-  function refresh(): void { if (!proc.running) proc.running = true; }
+  readonly property bool enabled: Settings.loaded && Settings.aiCollector !== ""
+  onEnabledChanged: if (!enabled) providers = []
+
+  function refresh(): void { if (enabled && !proc.running) proc.running = true; }
 
   Process {
     id: proc
@@ -40,5 +43,5 @@ Singleton {
     onTriggered: { proc.signal(15); root.error = "collector timed out after 60 s"; }
   }
 
-  Timer { interval: Settings.aiInterval * 1000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.refresh() }
+  Timer { interval: Settings.aiInterval * 1000; repeat: true; running: root.enabled; triggeredOnStart: true; onTriggered: root.refresh() }
 }
