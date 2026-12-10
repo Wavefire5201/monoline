@@ -86,6 +86,8 @@ PanelWindow {
   function handleKey(e): void {
     root.keyAt = Date.now();
     const ctrl = e.modifiers & Qt.ControlModifier;
+    // A ^⇧ combo is an action's shortcut (^⇧k moves a bar segment), never the ^k / ^j navigation.
+    if (ctrl && (e.modifiers & Qt.ShiftModifier) && root.runShortcut(e)) { e.accepted = true; return; }
     if (e.key === Qt.Key_Escape) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else root.close(); }
     else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) root.activate();
     // Vim-ish: ^j/^k move, ^l opens the actions, ^h goes back (emacs ^n/^p move too).

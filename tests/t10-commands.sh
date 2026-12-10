@@ -73,6 +73,11 @@ waitfor '[[ $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json") != *clock* ]
 waitfor '[[ $($D ipc bar segments | jq .clock) == false ]]' "clock segment still on the bar"
 $D type -k Return
 waitfor '[[ $(jq -r ".barRight[-1]" "$MONOLINE_CONFIG_DIR/settings.json") == clock ]]' "clock not shown again"
+# ^⇧k / ^⇧j move it within its group (plain ^k / ^j move the selection instead).
+$D type -M ctrl -M shift k -m shift -m ctrl
+waitfor '[[ $(jq -r ".barRight[-2]" "$MONOLINE_CONFIG_DIR/settings.json") == clock ]]' "^⇧k didn't move clock earlier: $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json")"
+$D type -M ctrl -M shift j -m shift -m ctrl
+waitfor '[[ $(jq -r ".barRight[-1]" "$MONOLINE_CONFIG_DIR/settings.json") == clock ]]' "^⇧j didn't move clock back"
 L close
 
 # power: reboot and shut down ask for a second Enter (only the first is pressed here).
