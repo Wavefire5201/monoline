@@ -50,7 +50,7 @@ process that uses about 45 MB of RAM when idle.
 All off by default, for setups that already run hyprlock, hypridle and a polkit agent.
 
 - **`lockScreen`:** monoline's own lock screen (Wayland session lock, PAM `login`), used by
-  `power` › lock and `monoline ipc lock lock`. With it off, lock runs hyprlock or `loginctl lock-session`.
+  system › lock and `monoline ipc lock lock`. With it off, lock runs hyprlock or `loginctl lock-session`.
   Run one locker at a time: if Hyprland refuses the lock because another holds the session,
   Quickshell drops its Wayland connection and the shell exits.
 - **`idleLockMinutes` / `idleOffMinutes`:** lock, or turn the screens off, after that much idle time.
@@ -92,14 +92,16 @@ then switch back and unlock.
 - **Enter pastes** into the window the launcher was opened over, once it has focus again; if another window has it by then (the first one closed), the entry is only copied. `⇧↵` only copies.
 - **Every entry has actions,** each with a shortcut that works straight from the list: pin, delete, edit,
   open, save, OCR, markdown link, and focus or close an app's window.
-- **Run mode** also takes commands and menus. A row ending in `›` opens its menu; typing the name with a
-  word after it goes straight in.
-  - `settings`: font, font size, look, bar, bar opacity, 12/24-hour clock, coffee, do not disturb.
-  - `font iosevka`: every installed font family, monospace ones first.
-  - `bar clock`: show, hide or move a segment (`^l` for the moves).
-  - `power`: lock, suspend, log out, reboot, shut down. Reboot and shut down ask for a second Enter.
-  - `screenshot`: a region or the screen, to the clipboard or `~/Pictures/Screenshots`.
-  - Also `media next`, `bluetooth`, `dnd` and `coffee`.
+- **The menu** (Super+Alt+Space), after Omarchy's: a few short levels instead of one long list.
+  - capture, style, toggle, bar, bluetooth, media, notifications and system, with system last.
+  - Enter opens a level, and Esc or Backspace goes back.
+  - The right column says where each row stands (`on`, `off`, `current`, `Iosevka ›`), and a list of
+    choices opens on the current one.
+  - Typing searches everything below the level you are on.
+  - Reboot and shut down ask for a second Enter.
+  - `monoline ipc launcher menu system` opens a level directly; the same call closes it again.
+- **Run mode** finds menu rows too, when the query starts a row, its level and the row, or an alias:
+  `coffee`, `font size`, `power reboot`, `screenshot`, `bar clock`. A level found this way opens the menu there.
 - **Help:** type `?` (or press `^/` anywhere) for every key.
 
 ## Install
@@ -158,6 +160,9 @@ Actions whose tool isn't installed don't show up.
    hl.bind("SUPER + V",      hl.dsp.global("monoline:clipboard"))
    hl.bind("SUPER + period", hl.dsp.global("monoline:emoji"))
    hl.bind("SUPER + N",      hl.dsp.global("monoline:history"))
+   hl.bind("SUPER + ALT + space", hl.dsp.global("monoline:menu"))
+   hl.bind("SUPER + comma",       hl.dsp.global("monoline:menu-style"))      -- straight into a level:
+   hl.bind("SUPER + ALT + P",     hl.dsp.global("monoline:menu-system"))     -- also menu-bluetooth
    ```
 
    The OSD follows PipeWire, so plain `wpctl` volume keys are enough. Brightness keys go through monoline
@@ -167,15 +172,14 @@ Actions whose tool isn't installed don't show up.
    local monoline = "monoline ipc "
    hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(monoline .. "brightness step 5"))
    hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(monoline .. "brightness step -5"))
-   hl.bind("SUPER + comma",         hl.dsp.exec_cmd(monoline .. "launcher search settings"))
    ```
 
 ## Settings
 
 There are three ways to change settings. All of them apply at once, with no restart.
 
-- **From the launcher:** type `settings` in run mode, or go straight to `font`, `look`, `bar` or
-  `font size`.
+- **From the menu:** style (Super+comma) and toggle, or `font size`, `look palette` and `bar clock`
+  typed in run mode.
 - **In the file** `~/.config/monoline/settings.json` (`$XDG_CONFIG_HOME`, or `$MONOLINE_CONFIG_DIR`). The file is watched, so
   saving it applies the change.
 - **Over IPC:** `monoline ipc settings setBarOpacity 0.9` (see IPC below).
@@ -224,7 +228,7 @@ What goes online:
 
 | Target | Functions |
 |---|---|
-| `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `toggleMode <mode>`, `search <text>` (run mode with the text typed in) |
+| `launcher` | `toggle`, `open <mode>` (`""` run, `apps`, `clip`, `emoji`), `close`, `toggleMode <mode>`, `search <text>` (run mode with the text typed in), `menu <path>` (`""`, `system`, `style/font`; again closes) |
 | `notifications` | `toggleHistory`, `clear`, `toggleDnd`, `dnd`, `count` |
 | `settings` | `setFont <family>`, `getFont`, `listFonts`, `setLauncherLook fzf\|palette`, `setBarOpacity <0.3–1>` |
 | `osd` | `flash vol\|mic\|bri` |

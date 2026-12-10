@@ -4,72 +4,133 @@ import qs.Services
 import qs.Theme
 import "../Helpers/Fuzzy.js" as Fuzzy
 
-// Shell commands in run mode. A query whose first word names a menu ("settings", "font", "look",
-// "bar", "power", "screenshot", "font size", "bar opacity") lists that menu, filtered by the rest; a
-// row ending in "›" opens its menu by typing the prefix. Other commands show only on a strong match
-// (prefix, word start, substring) or a multi-word query, so a two-letter app search like "fi" isn't
-// buried under them.
+// The menu: a tree of short lists, after Omarchy's. The top level is a handful of nouns (capture,
+// style, toggle, bar, bluetooth, media, notifications, system); each opens a level, and the leaves
+// act. The column on the right says where a row stands ("on", "left", "current", "›" for a level),
+// and a list of choices opens on the current one. In the launcher's menu mode Esc or Backspace on
+// an empty query goes back a level, and typing searches everything below the level you are on.
+// In run mode the same rows turn up on a strong match ("coffee", "font size"); a level found there
+// opens the menu at it.
 Scope {
   id: root
 
-  // Types a menu prefix into the launcher (Model sets its query).
-  signal openMenu(string prefix)
+  // Opens the menu at a path (Model switches to menu mode).
+  signal openPath(var path)
   // The power row waiting for a second Enter ("reboot", "shutdown"); cleared when the query changes.
   property string armed: ""
 
-  readonly property var menuNames: ["font size", "bar opacity", "settings", "font", "look", "bar", "power", "screenshot"]
-  function sub(name: string, sub: string): var {
-    return { key: "menu:" + name, title: name + " ›", sub, keep: true, run: () => root.openMenu(name + " ") };
-  }
   function sh(cmd: string): void { Quickshell.execDetached(["sh", "-c", cmd]); }
+  function onOff(b: bool): string { return b ? "on" : "off"; }
+  // A row that opens a level; value (the current font, say) shows beside the "›".
+  function level(path: var, title: string, sub: string, value: string, aliases: var): var {
+    return { key: "menu:" + path.join("/"), title, sub, menu: path, badge: value ? value + " ›" : "›", aliases: aliases ?? [] };
+  }
+  function toggle(key: string, title: string, sub: string, on: bool, set: var, aliases: var): var {
+    return { key, title, sub, badge: root.onOff(on), toggle: true, keep: true, aliases: aliases ?? [], run: () => set(!on) };
+  }
+  // One of a list of choices (fonts, sizes, looks): the current one says so and is selected on open.
+  function choice(key: string, title: string, sub: string, current: bool, run: var): var {
+    return { key, title, sub, badge: current ? "current" : "", current, keep: true, run };
+  }
 
-  function menu(name: string): var {
-    switch (name) {
-    case "settings": return [
-      root.sub("font", Settings.font),
-      root.sub("font size", `${Settings.fontSize} px`),
-      root.sub("look", Settings.launcherLook),
-      root.sub("bar", "segments: show, hide, move"),
-      root.sub("bar opacity", `${Math.round(Settings.barOpacity * 100)}%`),
-      { key: "clock", title: `clock: ${Settings.clock24 ? "24-hour" : "12-hour"}`, sub: `switch to ${Settings.clock24 ? "12" : "24"}-hour`,
-        keep: true, run: () => Settings.clock24 = !Settings.clock24 },
-      { key: "coffee", title: `coffee: ${Settings.coffee ? "on" : "off"}`, sub: "keep the screen awake", aliases: ["caffeine", "idle inhibit"],
-        keep: true, run: () => Settings.coffee = !Settings.coffee },
-      { key: "dnd", title: `do not disturb: ${Notifs.dnd ? "on" : "off"}`, sub: "hold notification popups", aliases: ["notifications"],
-        keep: true, run: () => Notifs.dnd = !Notifs.dnd },
+  // The rows at a path ([] is the top level).
+  function rows(path: var): var {
+    const p = path.join("/");
+    if (p.startsWith("bar/")) return root.segmentRows(path[1]);
+    switch (p) {
+    case "": return [
+      Tools.has("grim") ? root.level(["capture"], "capture", "screenshot a region or the screen", "", ["screenshot"]) : null,
+      root.level(["style"], "style", "font, font size, launcher look, bar opacity", "", ["settings", "appearance"]),
+      root.level(["toggle"], "toggle", "coffee, do not disturb, clock" + (Bt.present ? ", bluetooth" : ""), ""),
+      root.level(["bar"], "bar", "show, hide and move bar segments (or drag them on the bar)", ""),
+      Bt.present ? root.level(["bluetooth"], "bluetooth", "power and paired devices", Bt.on ? "on" : "off") : null,
+      Media.player ? root.level(["media"], "media", Media.player.identity || "player", "") : null,
+      root.level(["notifications"], "notifications", "history, do not disturb, clear", String(Notifs.list.length)),
+      root.level(["system"], "system", "lock, suspend, log out, reboot, shut down", "", ["power", "session"]),
+    ].filter(Boolean);
+
+    case "capture": {
+      if (!Tools.has("grim")) return [];
+      // The launcher closes first, so it isn't in the picture.
+      const shot = (key, title, grab, to) => ({ key: "shot:" + key, title, sub: to, aliases: ["screenshot " + title], run: () => root.sh(`sleep 0.3; ${grab} | ${to}`) });
+      const file = `${Tools.pictures}/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png`;
+      const save = `{ mkdir -p "${Tools.pictures}/Screenshots"; f="${file}"; cat > "$f"; wl-copy < "$f"; }`;
+      const region = 'g=$(slurp) || exit; grim -g "$g" -';
+      const out = [];
+      if (Tools.has("slurp")) out.push(shot("region", "region → clipboard", region, "wl-copy"), shot("region-file", "region → file", region, save));
+      out.push(shot("screen", "screen → clipboard", "grim -", "wl-copy"), shot("screen-file", "screen → file", "grim -", save));
+      if (Tools.has("slurp") && Tools.has("satty")) out.push(shot("region-edit", "region → edit", region, "satty -f -"));
+      return out;
+    }
+
+    case "style": return [
+      // heavy: run-mode search doesn't go into the font list (hundreds of names that would bury apps).
+      Object.assign(root.level(["style", "font"], "font", "the shell's typeface", Fonts.resolve(Settings.font)), { heavy: true }),
+      root.level(["style", "font size"], "font size", "text size everywhere", `${Settings.fontSize} px`),
+      root.level(["style", "look"], "launcher look", "fzf list or centred palette", Settings.launcherLook, ["look"]),
+      root.level(["style", "bar opacity"], "bar opacity", "how see-through the bar is", `${Math.round(Settings.barOpacity * 100)}%`),
     ];
-    case "font": return Fonts.families().map(f => ({
-      key: "font:" + f, title: f, sub: [f === Fonts.bundled ? "bundled" : Fonts.isMono(f) ? "monospace" : "", Fonts.resolve(Settings.font) === f ? "current" : ""].filter(Boolean).join(" · "),
-      keep: true, run: () => Settings.setFont(f) }));
-    case "font size": return [12, 13, 14, 15, 16, 17, 18, 20].map(px => ({
-      key: "size:" + px, title: `${px} px`, sub: Settings.fontSize === px ? "current" : "", keep: true, run: () => Settings.setFontSize(px) }));
-    case "look": return ["fzf", "palette"].map(look => ({
-      key: "look:" + look, title: look, sub: Settings.launcherLook === look ? "current" : look === "fzf" ? "list and preview" : "centred box",
-      keep: true, run: () => Settings.setLauncherLook(look) }));
-    case "bar opacity": return [100, 90, 85, 75, 60].map(pct => ({
-      key: "opacity:" + pct, title: `${pct}%`, sub: Math.round(Settings.barOpacity * 100) === pct ? "current" : "", aliases: ["transparency"],
-      keep: true, run: () => Settings.setBarOpacity(pct / 100) }));
+    case "style/font": return Fonts.families().map(f => root.choice("font:" + f, f,
+      f === Fonts.bundled ? "bundled" : Fonts.isMono(f) ? "monospace" : "", Fonts.resolve(Settings.font) === f, () => Settings.setFont(f)));
+    case "style/font size": return [12, 13, 14, 15, 16, 17, 18, 20].map(px => root.choice("size:" + px, `${px} px`, "",
+      Settings.fontSize === px, () => Settings.setFontSize(px)));
+    case "style/look": return ["fzf", "palette"].map(look => root.choice("look:" + look, look,
+      look === "fzf" ? "list and preview" : "centred box", Settings.launcherLook === look, () => Settings.setLauncherLook(look)));
+    case "style/bar opacity": return [100, 90, 85, 75, 60].map(pct => Object.assign(root.choice("opacity:" + pct, `${pct}%`, "",
+      Math.round(Settings.barOpacity * 100) === pct, () => Settings.setBarOpacity(pct / 100)), { aliases: ["transparency"] }));
+
+    case "toggle": return [
+      root.toggle("coffee", "coffee", "keep the screen awake", Settings.coffee, v => Settings.coffee = v, ["caffeine", "idle inhibit"]),
+      root.toggle("dnd", "do not disturb", "hold notification popups", Notifs.dnd, v => Notifs.dnd = v, ["dnd", "notifications"]),
+      root.toggle("clock24", "24-hour clock", Settings.clock24 ? "19:52" : "7:52pm", Settings.clock24, v => Settings.clock24 = v, ["clock"]),
+      Bt.present ? root.toggle("bt:power", "bluetooth", "the adapter", Bt.on, v => Bt.setOn(v), ["bt"]) : null,
+    ].filter(Boolean);
+
     case "bar": return Settings.segmentNames.map(n => {
-      const side = Settings.segmentSide(n), home = Settings.defaultSide(n);
-      return { key: "seg:" + n, title: n, sub: side ? `shown · ${side}` : "hidden", keep: true,
-               run: () => Settings.setSegment(n, !side, home),
-               actions: [
-                 { title: side ? "hide" : "show", key: "↵", keep: true, run: () => Settings.setSegment(n, !side, home) },
-                 { title: "move earlier", key: "^⇧k", keep: true, run: () => Settings.moveSegment(n, -1) },
-                 { title: "move later", key: "^⇧j", keep: true, run: () => Settings.moveSegment(n, 1) },
-                 ...["left", "center", "right"].filter(s => s !== side).map(s => ({ title: `to ${s}`, keep: true, run: () => Settings.setSegment(n, true, s) })),
-                 // Its options ("cpu graph: on"); Enter flips one.
-                 ...Object.keys(Settings.segmentDefaults[n] ?? {}).map(k => {
-                   const v = Settings.segmentOption(n, k);
-                   return { title: `${k.replace(/([A-Z])/g, " $1").toLowerCase()}: ${v ? "on" : "off"}`, keep: true,
-                            run: () => Settings.setSegmentOption(n, k, !v) };
-                 }),
-               ] };
+      const side = Settings.segmentSide(n);
+      return Object.assign(root.level(["bar", n], n, side ? `shown on the ${side}` : "hidden", side || "hidden"), {
+        key: "seg:" + n,
+        // ^⇧k / ^⇧j move it without opening it; ^l lists the rest.
+        actions: root.segmentRows(n).map(r => ({ title: r.toggle ? `${r.title}: ${r.badge}` : r.title, key: r.shortcut, keep: true, run: r.run })),
+      });
     });
-    case "power": {
+
+    case "bluetooth": {
+      if (!Bt.present) return [];
+      const out = [root.toggle("bt:power", "power", "the adapter", Bt.on, v => Bt.setOn(v), ["bluetooth", "bt"])];
+      for (const d of Bt.paired) {
+        const name = (d.name || d.address).toLowerCase();
+        out.push(d.connected
+          ? { key: "bt:off:" + d.address, title: name, sub: (d.batteryAvailable ? `battery ${Math.round(d.battery * 100)}% · ` : "") + "enter disconnects",
+              badge: "connected", keep: true, aliases: ["bt " + name], run: () => d.disconnect() }
+          : { key: "bt:on:" + d.address, title: name, sub: Bt.on ? "enter connects" : "enter turns bluetooth on and connects",
+              badge: "paired", keep: true, aliases: ["bt " + name], run: () => Bt.connect(d) });
+      }
+      return out;
+    }
+
+    case "media": {
+      const pl = Media.player;
+      if (!pl) return [];
+      const who = pl.identity || "player";
+      return [
+        { key: "media:toggle", title: pl.isPlaying ? "pause" : "play", sub: `${who}: ${pl.trackTitle || "nothing"}`, aliases: ["media", "play", "pause"], keep: true, run: () => pl.togglePlaying() },
+        pl.canGoNext ? { key: "media:next", title: "next", sub: who, aliases: ["skip"], keep: true, run: () => pl.next() } : null,
+        pl.canGoPrevious ? { key: "media:prev", title: "previous", sub: who, keep: true, run: () => pl.previous() } : null,
+      ].filter(Boolean);
+    }
+
+    case "notifications": return [
+      { key: "notif:history", title: "show history", sub: "super n", run: () => Notifs.historyOpen = true },
+      root.toggle("dnd", "do not disturb", "hold notification popups", Notifs.dnd, v => Notifs.dnd = v, ["dnd"]),
+      { key: "notif:clear", title: "clear", sub: "dismiss them all", badge: String(Notifs.list.length), keep: true, run: () => Notifs.clear() },
+    ];
+
+    case "system": {
       const lock = Tools.has("hyprlock") ? "hyprlock" : "loginctl lock-session";
+      // The two that end the session ask for a second Enter; the dangerous ones sit last.
       const confirm = (key, title, cmd) => root.armed === key
-        ? { key: "power:" + key, title: `${title}: enter again to confirm`, sub: cmd, run: () => root.sh(cmd) }
+        ? { key: "power:" + key, title, sub: cmd, badge: "enter again", run: () => root.sh(cmd) }
         : { key: "power:" + key, title, sub: cmd, keep: true, run: () => root.armed = key };
       return [
         { key: "power:lock", title: "lock", sub: Settings.lockScreen ? "monoline" : lock, run: () => Session.lock() },
@@ -79,95 +140,89 @@ Scope {
         confirm("shutdown", "shut down", "systemctl poweroff"),
       ];
     }
-    case "screenshot": {
-      if (!Tools.has("grim")) return [];
-      // The launcher closes first, so it isn't in the picture.
-      const shot = (key, title, grab, to) => ({ key: "shot:" + key, title, sub: to, run: () => root.sh(`sleep 0.3; ${grab} | ${to}`) });
-      const file = `${Tools.pictures}/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png`;
-      const save = `{ mkdir -p "${Tools.pictures}/Screenshots"; f="${file}"; cat > "$f"; wl-copy < "$f"; }`;
-      const region = 'g=$(slurp) || exit; grim -g "$g" -';
-      const rows = [];
-      if (Tools.has("slurp")) rows.push(shot("region", "region → clipboard", region, "wl-copy"), shot("region-file", "region → file", region, save));
-      rows.push(shot("screen", "screen → clipboard", "grim -", "wl-copy"), shot("screen-file", "screen → file", "grim -", save));
-      if (Tools.has("slurp") && Tools.has("satty")) rows.push(shot("region-edit", "region → edit", region, "satty -f -"));
-      return rows;
-    }
     }
     return [];
   }
 
-  function commands(): var {
-    const c = [
-      root.sub("settings", "font, look, bar, clock…"),
-      root.sub("font", Settings.font),
-      root.sub("look", Settings.launcherLook),
-      root.sub("bar", "segments"),
-      root.sub("power", "lock, suspend, log out, reboot, shut down"),
-    ];
-    if (Tools.has("grim")) c.push(root.sub("screenshot", "region or screen"));
-    c.push({ key: "coffee", title: `coffee: turn ${Settings.coffee ? "off" : "on"}`, sub: "keep the screen awake", aliases: ["caffeine", "idle inhibit"],
-             run: () => Settings.coffee = !Settings.coffee });
-    const p = Media.player;
-    if (p) {
-      const who = p.identity || "player";
-      c.push({ key: "media:toggle", title: "media: play/pause", sub: `${who}: ${p.trackTitle || "nothing"}`, aliases: ["pause", "play"], run: () => p.togglePlaying() });
-      if (p.canGoNext) c.push({ key: "media:next", title: "media: next", sub: who, aliases: ["skip"], run: () => p.next() });
-      if (p.canGoPrevious) c.push({ key: "media:prev", title: "media: previous", sub: who, run: () => p.previous() });
+  // One segment's level: show or hide, move, change group, and its options.
+  function segmentRows(n: string): var {
+    if (!Settings.segmentNames.includes(n)) return [];
+    const side = Settings.segmentSide(n), home = Settings.defaultSide(n);
+    const out = [{ key: `seg:${n}:show`, title: side ? "hide" : "show", sub: side ? `on the ${side} now` : "hidden now",
+                   badge: side || "hidden", keep: true, run: () => Settings.setSegment(n, !side, home) }];
+    if (side) {
+      out.push({ key: `seg:${n}:earlier`, title: "move earlier", sub: "or drag it on the bar", shortcut: "^⇧k", badge: "^⇧k", keep: true, run: () => Settings.moveSegment(n, -1) },
+               { key: `seg:${n}:later`, title: "move later", sub: "or drag it on the bar", shortcut: "^⇧j", badge: "^⇧j", keep: true, run: () => Settings.moveSegment(n, 1) });
+      for (const s of ["left", "center", "right"].filter(s => s !== side))
+        out.push({ key: `seg:${n}:to:${s}`, title: `to the ${s}`, sub: "the end of that group", keep: true, run: () => Settings.setSegment(n, true, s) });
     }
-    if (Bt.present) {
-      c.push({ key: "bt:power", title: `bluetooth: turn ${Bt.on ? "off" : "on"}`, sub: `now ${Bt.on ? "on" : "off"}`,
-               aliases: ["bt"], run: () => Bt.setOn(!Bt.on) });
-      for (const d of Bt.paired) {
-        const name = (d.name || d.address).toLowerCase();
-        c.push(d.connected
-          ? { key: "bt:off:" + d.address, title: `bluetooth: disconnect ${name}`, sub: d.batteryAvailable ? `battery ${Math.round(d.battery * 100)}%` : "connected",
-              aliases: ["bt " + name], run: () => d.disconnect() }
-          : { key: "bt:on:" + d.address, title: `bluetooth: connect ${name}`, sub: Bt.on ? "paired" : "paired · turns bluetooth on",
-              aliases: ["bt " + name], run: () => Bt.connect(d) });
+    for (const k of Object.keys(Settings.segmentDefaults[n] ?? {})) {
+      const v = Settings.segmentOption(n, k);
+      out.push(root.toggle(`seg:${n}:opt:${k}`, k.replace(/([A-Z])/g, " $1").toLowerCase(), "show it in the segment", v, x => Settings.setSegmentOption(n, k, x)));
+    }
+    return out;
+  }
+
+  // Every row at and below a path, each once (by key), with where it lives and the names that place
+  // goes by ("system", "power"): [{c, where, places}]. light: skip heavy levels.
+  function flatten(path: var, light: bool): var {
+    const out = [], seen = new Set();
+    const walk = (at, places, depth) => {
+      for (const c of root.rows(at)) {
+        if (seen.has(c.key)) continue;
+        seen.add(c.key);
+        out.push({ c, where: at, places });
+        if (c.menu && depth < 3 && !(light && c.heavy)) {
+          const names = [c.title, ...(c.aliases ?? [])];
+          // The level's own names, and each place above followed by them ("look", "style look").
+          walk(c.menu, names.concat(places.reduce((all, p) => all.concat(names.map(n => p + " " + n)), [])), depth + 1);
+        }
       }
-    }
-    c.push({ key: "notif:dnd", title: `notifications: do not disturb ${Notifs.dnd ? "off" : "on"}`, sub: `now ${Notifs.dnd ? "on" : "off"}`,
-             aliases: ["dnd"], run: () => Notifs.dnd = !Notifs.dnd });
-    c.push({ key: "notif:clear", title: "notifications: clear", sub: `${Notifs.list.length} in history`, run: () => Notifs.clear() });
-    return c;
+    };
+    walk(path, [], 0);
+    return out;
   }
 
-  function item(c): var {
-    const acts = (c.actions ?? [{ title: c.keep && c.title.endsWith("›") ? "open" : "run", keep: c.keep, run: c.run }])
-      .map((a, i) => Object.assign({ id: `cmd:${c.key}:${i}` }, a));
-    return { id: "cmd:" + c.key, section: "commands", kind: "cmd", icon: "", glyph: "›", image: "",
-             title: c.title, sub: c.sub, preview: { title: c.title, sub: c.sub, text: "" },
-             keep: !!c.keep, run: c.run, actions: acts };
+  function item(c, where: var): var {
+    const open = c.menu ? () => root.openPath(c.menu) : null;
+    const run = open ?? c.run;
+    const keep = c.menu ? true : !!c.keep;
+    // From a search, a row from deeper down says where it lives.
+    const sub = where?.length ? `${where.join(" › ")} · ${c.sub ?? ""}`.replace(/ · $/, "") : (c.sub ?? "");
+    const acts = (c.actions ?? [{ title: c.menu ? "open" : "run", keep, run }]).map((a, i) => Object.assign({ id: `cmd:${c.key}:${i}` }, a));
+    return { id: "cmd:" + c.key, section: "commands", kind: "cmd", icon: "", glyph: c.menu ? "›" : "·", image: "",
+             title: c.title, sub, badge: c.badge ?? "", current: !!c.current, preview: { title: c.title, sub, text: "" },
+             keep, run, actions: acts };
   }
-  function score(ql: string, c): real {
-    return Math.max(...[c.title, ...(c.aliases ?? [])].map(f => Fuzzy.score(ql, f.toLowerCase(), true) ?? -1));
+  function score(ql: string, c, where: var): real {
+    const place = where.join(" ");
+    return Math.max(...[c.title, place ? place + " " + c.title : "", ...(c.aliases ?? [])].filter(Boolean)
+      .map(f => Fuzzy.score(ql, f.toLowerCase(), true) ?? -1));
   }
-
-  // The menu a query opens ("font size 18" → ["font size", "18"]), or null.
-  function menuOf(q: string): var {
-    const ql = q.toLowerCase();
-    for (const name of root.menuNames)
-      if (ql === name || ql.startsWith(name + " ")) return [name, q.slice(name.length).trim()];
-    return null;
-  }
-  // A menu's rows, filtered by the rest of the query (all of them, in order, when it's empty).
-  function menuQuery(name: string, rest: string, limit: int): var {
-    const rows = root.menu(name), rl = rest.toLowerCase();
-    if (!rl) return rows.slice(0, limit).map(root.item);
-    return rows.map(c => ({ c, s: root.score(rl, c) })).filter(x => x.s >= 0)
-      .sort((a, b) => b.s - a.s).slice(0, limit).map(x => root.item(x.c));
+  // Starts a row's title, an alias, or "level title" ("font size", "system reboot", "power reboot").
+  function starts(ql: string, x): bool {
+    return [x.c.title, ...(x.c.aliases ?? []), ...x.places.map(p => p + " " + x.c.title)].some(f => f.toLowerCase().startsWith(ql));
   }
 
+  // Menu mode: the level's rows in order, or with a query everything below it, best first.
+  function menuQuery(path: var, q: string, limit: int): var {
+    const ql = q.trim().toLowerCase();
+    if (!ql) return root.rows(path).map(c => root.item(c, null));
+    return root.flatten(path, false).map((x, i) => ({ x, i, s: root.score(ql, x.c, x.where.slice(path.length)) })).filter(y => y.s >= 0)
+      .sort((a, b) => b.s - a.s || a.i - b.i).slice(0, limit).map(y => root.item(y.x.c, y.x.where.slice(path.length)));
+  }
+
+  // Run mode: rows from the whole tree, but only when the query starts one (three letters or more), so
+  // an app search like "fi" or "fil" never sinks under "region → file". Shallower rows first.
   function query(q: string, limit: int): var {
-    const m = root.menuOf(q);
-    if (m) return root.menuQuery(m[0], m[1], 200);
-    if (q.length < 2) return [];
-    const ql = q.toLowerCase(), multi = /\s/.test(ql), out = [];
-    for (const c of root.commands()) {
-      const s = root.score(ql, c);
-      if (s >= 3000 || (multi && s >= 0)) out.push({ c, s });
-    }
-    out.sort((a, b) => b.s - a.s);
-    return out.slice(0, limit).map(({ c }) => root.item(c));
+    const ql = q.trim().toLowerCase();
+    if (ql.length < 3) return [];
+    const out = [];
+    // A title match beats a match through its level; shallower first, then menu order.
+    root.flatten([], true).forEach((x, i) => {
+      if (root.starts(ql, x)) out.push({ x, i, s: (x.c.title.toLowerCase().startsWith(ql) ? 10 : 0) - x.where.length });
+    });
+    out.sort((a, b) => b.s - a.s || a.i - b.i);  // (sort isn't stable here)
+    return out.slice(0, limit).map(({ x }) => root.item(x.c, x.where));
   }
 }

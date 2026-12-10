@@ -81,17 +81,7 @@ $D type 'x'
 waitfor '[[ $(L query) == x ]]' "keyboard focus lost after quick toggles (query '$(L query)')"
 $D type -k Escape
 
-# Commands.
-open_run
-# "font …" lists installed families; Enter sets the selected one and keeps the list open.
-mono=$(fc-list :spacing=mono family | cut -d, -f1 | grep -v '^Iosevka$' | sort | head -1)
-$D type "font $mono"
-waitfor '[[ $(L results | head -1) == "$mono" ]]' "'font $mono' → $(L results | head -2 | tr '\n' '|')"
-$D type -k Return
-waitfor '[[ $($D ipc settings getFont) == "$mono" ]]' "font is $($D ipc settings getFont)"
-[[ $(L isOpen) == true ]] || fail "launcher closed after picking a font"
-$D type -k Escape
-$D ipc settings setFont Iosevka
+# Commands in run mode: a query that starts a row, its alias or its level finds it.
 open_run
 $D type 'look palette'
 waitfor '[[ $(L results | head -1) == "palette" ]]' "'look palette' → $(L results | head -1)"
@@ -102,26 +92,29 @@ $D ipc settings setLauncherLook fzf
 [[ $($D ipc coffee get) == false ]] || $D ipc coffee toggle
 open_run
 $D type 'coffee'
-waitfor '[[ $(L results | head -1) == "coffee: turn on" ]]' "'coffee' → $(L results | head -1)"
+waitfor '[[ $(L results | head -1) == coffee ]]' "'coffee' → $(L results | head -1)"
 $D type -k Return
 waitfor '[[ $($D ipc coffee get) == true ]]' "coffee not on"
 [[ $($D ipc debug inhibiting) == true ]] || fail "coffee on but the bar holds no inhibitor"
+[[ $($D ipc debug resultBadges | head -1) == on ]] || fail "coffee row doesn't say on: $($D ipc debug resultBadges | head -1)"
 # monoline kill drops the inhibitor first (Quickshell 0.3.2 can segfault deleting a live one at exit)
 # and leaves the setting on.
 $D ipc coffee release
 [[ $($D ipc debug inhibiting) == false ]] || fail "coffee release kept the inhibitor"
 [[ $($D ipc coffee get) == true ]] || fail "coffee release changed the setting"
 $D ipc coffee toggle
+$D type -k Escape
 open_run
 $D type 'dnd'
-waitfor '[[ $(L results | head -1) == "notifications: do not disturb on" ]]' "'dnd' → $(L results | head -1)"
+waitfor '[[ $(L results | head -1) == "do not disturb" ]]' "'dnd' → $(L results | head -1)"
 $D type -k Return
 waitfor '[[ $($D ipc notifications dnd) == true ]]' "dnd not on"
 $D ipc notifications toggleDnd
+$D type -k Escape
 open_run
 $D type 'media'
 sleep 0.5
-grep -q '^media: ' <<< "$(L results)" || echo "NOTE: no media commands (no player)"
+[[ $($D ipc debug resultIds) == *cmd:menu:media* ]] || echo "NOTE: no media commands (no player)"
 $D type -k Escape
 
 errors

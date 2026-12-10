@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Launcher commands and submenus: search IPC, settings, font and look lists, power, screenshots.
+# The menu: levels, Esc/Backspace back, the current choice preselected, toggles that show their state,
+# bar segments, the power confirm, search below a level, and commands in run mode.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/lib.sh
@@ -9,95 +10,147 @@ rm -rf "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR"
 $D run
 sleep 1
 
+has() { grep -qxF "$1" <<< "$(L results)"; }
+results() { L results | tr '\n' '|'; }
+path() { $D ipc debug menuPath; }
+cur() { L results | sed -n "$(($(L selected) + 1))p"; }
+badge() { $D ipc debug resultBadges | sed -n "$(($(L selected) + 1))p"; }
+sel() {
+  local want=$1
+  for _ in $(seq 0 30); do
+    [[ $(cur) == "$want" ]] && return 0
+    $D type -k Down
+  done
+  fail "can't select '$want': $(results)"
+}
+json() { jq -r "$1" "$MONOLINE_CONFIG_DIR/settings.json"; }
+
 # search: works on the very first open, before the launcher has been built.
 L search power
 waitfor '[[ $(L isOpen) == true && $(L query) == power ]]' "search power: open=$(L isOpen) query='$(L query)'"
 L close
-L search bluetooth
-waitfor '[[ $(L query) == bluetooth ]]' "second search: query='$(L query)'"
-L close
 
-has() { grep -qxF "$1" <<< "$(L results)"; }
-results() { L results | tr '\n' '|'; }
-# settings → font: Enter on a submenu row types its prefix and keeps the launcher open.
-L search settings
-waitfor 'has "font ›"' "settings menu lacks 'font ›': $(results)"
-for row in "font size ›" "look ›" "bar ›" "bar opacity ›"; do has "$row" || fail "settings menu lacks '$row': $(results)"; done
-grep -q '^clock: ' <<< "$(L results)" || fail "settings menu lacks the clock toggle: $(results)"
-sel() {
-  local want=$1
-  for _ in $(seq 0 30); do
-    [[ $(L results | sed -n "$(($(L selected) + 1))p") == "$want" ]] && return 0
-    $D type -k Down
-  done
-  fail "can't select '$want'"
-}
-sel "font ›"
+# The top level: a handful of nouns, system last; works before the launcher exists too.
+L menu ""
+waitfor '[[ $(L isOpen) == true && $($D ipc debug mode) == menu ]]' "menu did not open"
+for row in style toggle bar notifications system; do waitfor "has '$row'" "top level lacks '$row': $(results)"; done
+[[ $(L results | tail -1) == system ]] || fail "system is not last: $(results)"
+[[ $(L query) == "" ]] || fail "menu opened with a query"
+
+# Enter opens a level; a list of choices opens on the current one.
+sel style
 $D type -k Return
-waitfor '[[ $(L query) == "font " && $(L isOpen) == true ]]' "font › gave query '$(L query)', open=$(L isOpen)"
-waitfor '[[ $(L results | head -1) == Iosevka* ]]' "font list doesn't start with Iosevka: $(results)"
+waitfor '[[ $(path) == style && $(cur) == font ]]' "style: path='$(path)' at '$(cur)'"
+for row in "font size" "launcher look" "bar opacity"; do has "$row" || fail "style lacks '$row': $(results)"; done
+[[ $(badge) == "Iosevka ›" ]] || fail "font row badge: '$(badge)'"
+sel "launcher look"
+$D type -k Return
+waitfor '[[ $(path) == style/look ]]' "look: path='$(path)'"
+waitfor '[[ $(cur) == fzf && $(badge) == current ]]' "look list not on the current look: at '$(cur)' ($(badge))"
+# Esc goes back a level, onto the row you came from; Backspace on an empty query does too.
+$D type -k Escape
+waitfor '[[ $(path) == style && $(cur) == "launcher look" ]]' "Esc: path='$(path)' at '$(cur)'"
+$D type -k BackSpace
+waitfor '[[ $(path) == "" && $(cur) == style ]]' "Backspace: path='$(path)' at '$(cur)'"
+[[ $(L isOpen) == true ]] || fail "Backspace closed the menu"
+$D type -k Escape
+waitfor '[[ $(L isOpen) == false ]]' "Esc at the top did not close"
 
-# Picking a font from the list sets it and stays in the list.
+# The same key opens and closes a level.
+L menu system
+waitfor '[[ $(path) == system ]]' "menu system: path='$(path)'"
+L menu system
+waitfor '[[ $(L isOpen) == false ]]' "menu system again did not close"
+
+# Picking a font sets it and stays in the list.
 mono=$(fc-list :spacing=mono family | cut -d, -f1 | grep -v '^Iosevka$' | sort | head -1)
-L search "font $mono"
-waitfor 'L results | grep -q "^$mono"' "font search lacks $mono: $(results)"
+L menu style/font
+waitfor '[[ $(cur) == Iosevka ]]' "font list not on Iosevka: at '$(cur)'"
+$D type "$mono"
+waitfor '[[ $(L results | head -1) == "$mono" ]]' "font search lacks $mono: $(results)"
 $D type -k Return
-waitfor '[[ $(jq -r .font "$MONOLINE_CONFIG_DIR/settings.json") == "$mono" ]]' "font not set to $mono"
+waitfor '[[ $(json .font) == "$mono" ]]' "font not set to $mono"
 [[ $(L isOpen) == true ]] || fail "launcher closed after picking a font"
 L close
 
-# look: both looks, the current one marked.
-L search look
-waitfor 'has "fzf" && has "palette"' "look menu: $(results)"
-
-# Toggles stay open and show the new state: the clock.
-L search "settings clock"
-waitfor 'L results | grep -q "^clock: 24-hour"' "clock row: $(results)"
+L menu "style/font size"
+$D type 18
+waitfor '[[ $(cur) == "18 px" ]]' "font size list: $(results)"
 $D type -k Return
-waitfor '[[ $(jq -r .clock24 "$MONOLINE_CONFIG_DIR/settings.json") == false ]]' "clock24 not turned off"
-waitfor 'L results | grep -q "^clock: 12-hour"' "clock row after toggle: $(results)"
+waitfor '[[ $(json .fontSize) == 18 ]]' "font size not set"
 L close
 
-# font size
-L search "font size 18"
-waitfor 'has "18 px"' "font size menu: $(results)"
+# Toggles say on/off on the right and stay open.
+L menu toggle
+sel "24-hour clock"
+[[ $(badge) == on ]] || fail "clock toggle badge: '$(badge)'"
 $D type -k Return
-waitfor '[[ $(jq -r .fontSize "$MONOLINE_CONFIG_DIR/settings.json") == 18 ]]' "font size not set"
+waitfor '[[ $(json .clock24) == false ]]' "clock24 not turned off"
+waitfor '[[ $(cur) == "24-hour clock" && $(badge) == off ]]' "clock row after toggle: at '$(cur)' ($(badge))"
 L close
 
-# bar: hide a segment, show it again (it comes back at the end of the right group).
-L search "bar clock"
-waitfor 'L results | grep -q "^clock"' "bar menu lacks clock: $(results)"
+# bar: a segment's level hides and shows it (it comes back at the end of the right group).
+L menu bar/clock
+waitfor '[[ $(cur) == hide ]]' "clock level: $(results)"
 $D type -k Return
-waitfor '[[ $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json") != *clock* ]]' "clock not hidden: $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json")"
+waitfor '[[ $(json .barRight) != *clock* ]]' "clock not hidden: $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json")"
 waitfor '[[ $($D ipc bar segments | jq .clock) == false ]]' "clock segment still on the bar"
+waitfor '[[ $(cur) == show ]]' "row after hiding: $(results)"
 $D type -k Return
-waitfor '[[ $(jq -r ".barRight[-1]" "$MONOLINE_CONFIG_DIR/settings.json") == clock ]]' "clock not shown again"
-# ^⇧k / ^⇧j move it within its group (plain ^k / ^j move the selection instead).
+waitfor '[[ $(json '.barRight[-1]') == clock ]]' "clock not shown again"
+L close
+# On the bar level, ^⇧k / ^⇧j move the selected segment within its group without opening it.
+L menu bar
+sel clock
 $D type -M ctrl -M shift k -m shift -m ctrl
-waitfor '[[ $(jq -r ".barRight[-2]" "$MONOLINE_CONFIG_DIR/settings.json") == clock ]]' "^⇧k didn't move clock earlier: $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json")"
+waitfor '[[ $(json '.barRight[-2]') == clock ]]' "^⇧k didn't move clock earlier: $(jq -c .barRight "$MONOLINE_CONFIG_DIR/settings.json")"
 $D type -M ctrl -M shift j -m shift -m ctrl
-waitfor '[[ $(jq -r ".barRight[-1]" "$MONOLINE_CONFIG_DIR/settings.json") == clock ]]' "^⇧j didn't move clock back"
+waitfor '[[ $(json '.barRight[-1]') == clock ]]' "^⇧j didn't move clock back"
+[[ $(path) == bar ]] || fail "^⇧k opened the segment: path='$(path)'"
 L close
 
-# power: reboot and shut down ask for a second Enter (only the first is pressed here).
-L search power
-for row in lock suspend "log out" reboot "shut down"; do waitfor "has '$row'" "power menu lacks '$row': $(results)"; done
-L search "power reboot"
-waitfor '[[ $(L results | head -1) == reboot ]]' "power reboot: $(results)"
+# system: reboot and shut down ask for a second Enter (only the first is pressed here).
+L menu system
+for row in lock suspend "log out" reboot "shut down"; do waitfor "has '$row'" "system lacks '$row': $(results)"; done
+[[ $(L results | tail -1) == "shut down" ]] || fail "shut down is not last: $(results)"
+sel reboot
 $D type -k Return
-waitfor '[[ $(L results | head -1) == "reboot: enter again to confirm" ]]' "reboot not armed: $(results)"
+waitfor '[[ $(cur) == reboot && $(badge) == "enter again" ]]' "reboot not armed: at '$(cur)' ($(badge))"
 [[ $(L isOpen) == true ]] || fail "launcher closed on the first Enter on reboot"
 L close
-L search "power reboot"
-waitfor '[[ $(L results | head -1) == reboot ]]' "reboot still armed after closing: $(results)"
+L menu system
+sel reboot
+[[ $(badge) == "" ]] || fail "reboot still armed after closing: '$(badge)'"
 L close
 
-# screenshot rows when grim and slurp are installed.
+# Typing in the menu searches everything below the level.
+L menu ""
+$D type reboot
+waitfor '[[ $(L results | head -1) == reboot ]]' "menu search reboot: $(results)"
+L close
+
+# Run mode: a command shows when the query starts it, its alias, or its level ("power reboot");
+# short app searches stay clean.
+L search "power reboot"
+waitfor '[[ $(L results | head -1) == reboot ]]' "run 'power reboot': $(results)"
+L close
+L search "fi"
+waitfor '[[ $(L query) == fi ]]' "query fi"
+sleep 0.3
+[[ $($D ipc debug resultIds) != *cmd:* ]] || fail "'fi' shows commands: $(results)"
+L close
+# A level found in run mode opens the menu there.
+L search "font size"
+waitfor '[[ $(L results | head -1) == "font size" ]]' "run 'font size': $(results)"
+$D type -k Return
+waitfor '[[ $($D ipc debug mode) == menu && $(path) == "style/font size" ]]' "Enter on a level: mode=$($D ipc debug mode) path='$(path)'"
+L close
+
+# capture rows when grim and slurp are installed.
 if command -v grim > /dev/null && command -v slurp > /dev/null; then
-  L search screenshot
-  waitfor 'has "region → clipboard"' "screenshot menu: $(results)"
-  has "screen → clipboard" || fail "screenshot menu lacks 'screen → clipboard': $(results)"
+  L menu capture
+  waitfor 'has "region → clipboard"' "capture menu: $(results)"
+  has "screen → clipboard" || fail "capture lacks 'screen → clipboard': $(results)"
   L close
 fi
 errors

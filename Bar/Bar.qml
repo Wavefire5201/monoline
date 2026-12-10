@@ -41,7 +41,7 @@ PanelWindow {
   }
   readonly property alias centerGroup: centerSide
   signal openHistory()
-  signal openCommands(string query)
+  signal openMenu(string path)
 
   // Dragging moves a segment. The drop goes in the gap nearest the pointer: between two shown
   // segments, at either end of a group (past its hidden ones too), or into an empty group at its home
@@ -146,7 +146,7 @@ PanelWindow {
   Component { id: cSys; SysSeg { barWindow: panel } }
   Component { id: cNetwork; NetworkSeg {} }
   Component { id: cBattery; BatterySeg {} }
-  Component { id: cBt; BtSeg { onOpenCommands: panel.openCommands("bluetooth") } }
+  Component { id: cBt; BtSeg { onOpenMenu: panel.openMenu("bluetooth") } }
   Component { id: cVolume; Volume {} }
   Component { id: cCoffee; Coffee {} }
   Component { id: cNotif; NotifSeg { onOpenHistory: panel.openHistory() } }

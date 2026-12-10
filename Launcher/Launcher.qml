@@ -88,7 +88,10 @@ PanelWindow {
     const ctrl = e.modifiers & Qt.ControlModifier;
     // A ^⇧ combo is an action's shortcut (^⇧k moves a bar segment), never the ^k / ^j navigation.
     if (ctrl && (e.modifiers & Qt.ShiftModifier) && root.runShortcut(e)) { e.accepted = true; return; }
-    if (e.key === Qt.Key_Escape) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else root.close(); }
+    // Esc steps out: the actions list, then a menu level, then the launcher.
+    if (e.key === Qt.Key_Escape) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else if (!launcherModel.back()) root.close(); }
+    // Backspace on an empty query goes up a menu level too.
+    else if (e.key === Qt.Key_Backspace && launcherModel.query === "" && !launcherModel.actionsOpen && launcherModel.back()) {}
     else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) root.activate();
     // Vim-ish: ^j/^k move, ^l opens the actions, ^h goes back (emacs ^n/^p move too).
     else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_N || e.key === Qt.Key_J))) launcherModel.move(1);
@@ -98,7 +101,7 @@ PanelWindow {
     else if (e.key === Qt.Key_Tab) launcherModel.cycleMode(1);
     else if (e.key === Qt.Key_Backtab) launcherModel.cycleMode(-1);
     else if (ctrl && e.key === Qt.Key_L) { if (!launcherModel.actionsOpen) launcherModel.toggleActions(); }
-    else if (ctrl && e.key === Qt.Key_H) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; }
+    else if (ctrl && e.key === Qt.Key_H) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else launcherModel.back(); }
     else if (ctrl && (e.key === Qt.Key_Slash || e.key === Qt.Key_Question)) { launcherModel.actionsOpen = false; launcherModel.toggleHelp(); }
     else if (!root.runShortcut(e)) return;
     e.accepted = true;

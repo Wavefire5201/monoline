@@ -56,19 +56,13 @@ sleep 0.3
 want=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{ if ($3 == "[MUTED]") print "vol muted"; else printf "vol %d%%\n", $2 * 100 + 0.5 }')
 [[ $($D ipc bar volText) == "$want" ]] || fail "volume segment '$($D ipc bar volText)', want '$want'"
 
-# Bluetooth stays out of the bar while the adapter is off; its commands are in the launcher either way.
+# Bluetooth stays out of the bar while the adapter is off; its menu is in the launcher either way.
 # Read-only: the adapter is the real one (system bus), so the test never toggles it.
 if [[ $(bluetoothctl show 2> /dev/null | awk '/Powered:/ {print $2}') == no ]]; then
   [[ $($D ipc bar segment bt) == false ]] || fail "bluetooth segment shown while the adapter is off"
 fi
-$D ipc launcher open ""
-sleep 0.6
-$D type 'bluetooth'
-for _ in $(seq 1 20); do
-  [[ $($D ipc launcher results) == *"bluetooth: turn "* ]] && break
-  sleep 0.1
-done
-[[ $($D ipc launcher results) == *"bluetooth: turn "* ]] || fail "no bluetooth command: $($D ipc launcher results | head -3 | tr '\n' '|')"
+$D ipc launcher menu bluetooth
+waitfor '[[ $($D ipc launcher results | head -1) == power ]]' "no bluetooth menu: $($D ipc launcher results | head -3 | tr '\n' '|')"
 $D ipc launcher close
 
 # System overview: opens on the cpu/mem segment with disks, load and a network rate, then closes.

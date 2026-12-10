@@ -9,7 +9,7 @@ Scope {
 
   readonly property var sections: ({
     "help:keys": "keys", "help:clip": "clipboard", "help:other": "apps · emoji · answers",
-    "help:type": "what to type", "help:glyphs": "glyphs", "help:bar": "bar", "help:global": "anywhere",
+    "help:type": "what to type", "help:menu": "menu", "help:glyphs": "glyphs", "help:bar": "bar", "help:global": "anywhere",
   })
 
   readonly property var rows: [
@@ -39,11 +39,14 @@ Scope {
     ["help:type", "", "currency", "100 usd", "A bare amount lists the other currencies in settings (currencies). Pairs: usd to yen, 100 eur in gbp, ¥5000."],
     ["help:type", "", "dates", "days until dec 25", "days since 2026-01-01, today + 90 days."],
     ["help:type", "", "world clock", "time in tokyo", ""],
-    ["help:type", "", "settings: font, size, look, bar segments, clock", "settings", "Rows ending in › open a menu. Straight in: font iosevka, font size 16, look palette, bar clock."],
-    ["help:type", "", "bar segments: show, hide, move", "bar", "Enter shows or hides; ^l moves it earlier or later, or to another group."],
-    ["help:type", "", "lock, suspend, log out, reboot, shut down", "power", "Reboot and shut down ask for a second Enter."],
-    ["help:type", "", "screenshot a region or the screen", "screenshot", "To the clipboard or ~/Pictures/Screenshots (grim, slurp; satty to edit)."],
-    ["help:type", "", "bluetooth on / off, connect a paired device", "bt", "\"bt\" or \"bluetooth\" lists them; connecting turns bluetooth on first."],
+    ["help:menu", "", "the menu", "super alt space", "capture, style, toggle, bar, bluetooth, media, notifications, system. ↵ opens a level, esc or ⌫ goes back. The right column says where a row stands: on, off, current."],
+    ["help:menu", "", "search the menu", "type", "Searches everything below the level you are on."],
+    ["help:menu", "", "from run mode", "coffee · font size · power reboot", "A query that starts a row, or its level and the row, finds it; a level opens the menu there."],
+    ["help:menu", "", "style: font, size, look, bar opacity", "super ,", "A list of choices opens on the current one."],
+    ["help:menu", "", "bar segments", "bar", "A segment's level shows or hides it, moves it, and sets its options. On the bar level ^⇧k / ^⇧j move the selected one."],
+    ["help:menu", "", "system: lock, suspend, log out, reboot, shut down", "super alt p", "Reboot and shut down ask for a second Enter."],
+    ["help:menu", "", "capture: a region or the screen", "screenshot", "To the clipboard or ~/Pictures/Screenshots (grim, slurp; satty to edit)."],
+    ["help:menu", "", "bluetooth: power, connect a paired device", "super alt b", "Connecting turns bluetooth on first."],
     ["help:type", "", "prices", "btc · $aapl", "Crypto (CoinGecko) and stocks (Yahoo)."],
     ["help:glyphs", "=", "calculator answer", "", ""],
     ["help:glyphs", "◷", "world clock", "", ""],
@@ -62,7 +65,7 @@ Scope {
     ["help:bar", "", "volume", "", "Scroll to change, click to mute."],
     ["help:bar", "", "wifi name and signal, or offline", "", "Hidden on a wired connection."],
     ["help:bar", "", "bat: laptop battery", "", "+ while charging; red under 15%. Hidden without one."],
-    ["help:bar", "", "bt: only while bluetooth is on", "", "Shows the connected device and its battery. Click for the bluetooth commands."],
+    ["help:bar", "", "bt: only while bluetooth is on", "", "Shows the connected device and its battery. Click for the bluetooth menu."],
     ["help:bar", "", "☕ on: the screen stays awake", "", "Only while on; click to turn it off. Turn it on from the launcher (coffee)."],
     ["help:bar", "", "notifications", "", "Click (or super n) for the history: ↑↓ / j k pick a card, its letters run its actions, d dismisses, ↵ opens; c clears all, n do not disturb."],
     ["help:bar", "", "clock", "", "Click for the calendar."],
@@ -70,6 +73,7 @@ Scope {
     ["help:global", "", "clipboard", "super v", ""],
     ["help:global", "", "emoji", "super .", ""],
     ["help:global", "", "notification history", "super n", ""],
+    ["help:global", "", "menu", "super alt space", "The same key closes it."],
   ]
 
   readonly property var items: rows.map(([section, glyph, title, key, text], i) => ({

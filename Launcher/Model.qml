@@ -19,9 +19,13 @@ Scope {
     { id: "apps", name: "apps" },
     { id: "clip", name: "clipboard" },
     { id: "emoji", name: "emoji" },
+    { id: "menu", name: "menu" },
   ]
-  readonly property string modeName: modes.find(m => m.id === mode)?.name ?? mode
-  readonly property string placeholder: ({ "": "search apps, clipboard, :emoji, math · ? for help", apps: "search apps", clip: "search clipboard", emoji: "search emoji", help: "search keys, glyphs, the bar" })[mode] ?? ""
+  // Where the menu is ([] is its top level); "menu › style › font" in the title.
+  property var path: []
+  readonly property string modeName: mode === "menu" ? ["menu", ...path].join(" › ") : modes.find(m => m.id === mode)?.name ?? mode
+  readonly property string placeholder: ({ "": "search apps, clipboard, :emoji, math · ? for help", apps: "search apps", clip: "search clipboard", emoji: "search emoji", help: "search keys, glyphs, the bar",
+                                           menu: path.length ? "search here · esc back" : "search the menu · esc close" })[mode] ?? ""
   readonly property var sectionNames: Object.assign({ apps: "applications", clip: "clipboard", calc: "calculator", commands: "commands", emoji: "emoji" }, help.sections)
 
   // Not a binding: DesktopEntries fills in one entry at a time on first use, and a binding re-ran the
@@ -42,16 +46,23 @@ Scope {
     case "":
       // ":name" picks an emoji; otherwise answers and commands sit above apps, clipboard hits below.
       next = q.startsWith(":") ? emoji.query(q.slice(1), 60)
-           : cmds.menuOf(q) ? cmds.query(q, 200)  // "settings", "font …": the menu alone
            : calc.query(q).concat(cmds.query(q, 5), apps.query(q), q ? clip.query(q, 3, false) : []);
       break;
     case "apps": next = apps.query(q); break;
     case "clip": next = clip.query(q, 100, true); break;
     case "emoji": next = emoji.query(q, 300); break;
+    case "menu": next = cmds.menuQuery(model.path, q, 300); break;
     case "help": next = help.query(q); break;
     default: next = [];
     }
-    const i = keepId ? next.findIndex(x => x.id === keepId) : -1;
+    let i = keepId ? next.findIndex(x => x.id === keepId) : -1;
+    // A list of choices opens on the current one (the font in use, say); going back lands on the level
+    // you came from.
+    if (i < 0 && !keep && model.mode === "menu" && !q) {
+      i = model.cameFrom ? next.findIndex(x => x.id === "cmd:menu:" + model.cameFrom) : -1;
+      if (i < 0) i = next.findIndex(x => x.current);
+    }
+    model.cameFrom = "";
     model.items = next;
     model.selected = Math.max(0, i);
     // The ^l list stays open only while its item survives a background refresh.
@@ -71,7 +82,24 @@ Scope {
     else { beforeHelp = mode; mode = "help"; }
   }
   onQueryChanged: { cmds.armed = ""; if (mode === "" && query === "?") { beforeHelp = ""; mode = "help"; } else refresh(); }
-  onModeChanged: { query = ""; refresh(); }
+  onModeChanged: { if (mode !== "menu") path = []; query = ""; refresh(); }
+
+  // Menu levels: enter one (from any mode), or go back to the one above.
+  property string cameFrom: ""
+  function enter(p: var): void {
+    actionsOpen = false;
+    cmds.armed = "";
+    path = p;
+    if (mode !== "menu") mode = "menu";  // onModeChanged refreshes
+    else if (query !== "") query = "";   // onQueryChanged refreshes
+    else refresh();
+  }
+  function back(): bool {
+    if (mode !== "menu" || !path.length) return false;
+    cameFrom = path.join("/");
+    enter(path.slice(0, -1));
+    return true;
+  }
 
   Timer { id: settle; interval: 60; onTriggered: { apps.reindex(); model.refresh(true); } }
   Connections {
@@ -107,8 +135,10 @@ Scope {
   function activate(): bool {
     const target = actionsOpen ? actions[actionSelected] : current;
     if (!target) return false;
+    const at = path;
     target.run();
-    if (target.keep) kept();
+    // Entering a menu level already refreshed, on that level's own selection.
+    if (target.keep && path === at) kept();
     return !target.keep;
   }
   // After a command that leaves the launcher open: show its new state, on the same row.
@@ -117,7 +147,7 @@ Scope {
   Apps { id: apps }
   Help { id: help }
   Emoji { id: emoji }
-  Commands { id: cmds; onOpenMenu: prefix => model.query = prefix }
+  Commands { id: cmds; onOpenPath: p => model.enter(p) }
   // An answer is part of the query's result, so it lands on top and selected (no keep).
   Calc { id: calc; onAnswered: model.refresh() }
   // A deleted row leaves at once, and the selection stays where it was (on the entry after it).
@@ -136,7 +166,9 @@ Scope {
   // The launcher window outlives a close (reopening is then instant); each open starts fresh.
   function begin(m: string): void {
     actionsOpen = false;
+    cmds.armed = "";
     query = "";
+    path = [];
     mode = m;
     selected = 0;
     clip.refresh();

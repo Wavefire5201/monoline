@@ -24,7 +24,7 @@ ShellRoot {
     model: Quickshell.screens
     Bar {
       onOpenHistory: Notifs.historyOpen = !Notifs.historyOpen
-      onOpenCommands: query => launcherIpc.search(query)
+      onOpenMenu: path => launcherIpc.menu(path)
     }
   }
 
@@ -34,6 +34,7 @@ ShellRoot {
     id: launcherWin
     property string pendingMode: ""
     property string pendingQuery: ""  // for a search() that arrives before the launcher exists
+    property var pendingPath: null    // and a menu() level
     property real openedAt: 0  // test hook: when the last open was asked for
     property int openMs: -1    // and how long until its first frame
     property bool shown: false
@@ -49,7 +50,11 @@ ShellRoot {
       shown: launcherWin.shown
       onDismissed: launcherWin.shown = false
       onFirstFrame: launcherWin.openMs = Date.now() - launcherWin.openedAt
-      Component.onCompleted: { show(launcherWin.pendingMode); if (launcherWin.pendingQuery) model.query = launcherWin.pendingQuery; }
+      Component.onCompleted: {
+        show(launcherWin.pendingMode);
+        if (launcherWin.pendingPath) model.enter(launcherWin.pendingPath);
+        else if (launcherWin.pendingQuery) model.query = launcherWin.pendingQuery;
+      }
     }
   }
 
@@ -59,6 +64,11 @@ ShellRoot {
   GlobalShortcut { appid: "monoline"; name: "clipboard"; description: "Clipboard history"; onPressed: launcherIpc.toggleMode("clip") }
   GlobalShortcut { appid: "monoline"; name: "emoji"; description: "Emoji picker"; onPressed: launcherIpc.toggleMode("emoji") }
   GlobalShortcut { appid: "monoline"; name: "history"; description: "Notification history"; onPressed: Notifs.historyOpen = !Notifs.historyOpen }
+  // The menu, and straight into its most used levels; each closes it again.
+  GlobalShortcut { appid: "monoline"; name: "menu"; description: "The menu"; onPressed: launcherIpc.menu("") }
+  GlobalShortcut { appid: "monoline"; name: "menu-style"; description: "The menu: style"; onPressed: launcherIpc.menu("style") }
+  GlobalShortcut { appid: "monoline"; name: "menu-system"; description: "The menu: lock, suspend, reboot, shut down"; onPressed: launcherIpc.menu("system") }
+  GlobalShortcut { appid: "monoline"; name: "menu-bluetooth"; description: "The menu: bluetooth"; onPressed: launcherIpc.menu("bluetooth") }
 
   IpcHandler {
     id: launcherIpc
@@ -71,9 +81,20 @@ ShellRoot {
     function close(): void { launcherWin.shown = false; }
     // Opens run mode with `text` typed in: `search settings`, `search power`, `search bluetooth`.
     function search(text: string): void {
+      launcherWin.pendingPath = null;
       launcherWin.pendingQuery = text;
       open("");
       if (launcherWin.item) launcherWin.item.model.query = text;
+    }
+    // Opens the menu at a level: `menu ""` (the top), `menu system`, `menu style/font`. Asked again for
+    // the level already showing, it closes (one key opens and closes it).
+    function menu(path: string): void {
+      const p = path.split("/").map(x => x.trim()).filter(Boolean);
+      const m = launcherWin.item?.model;
+      if (launcherWin.shown && m?.mode === "menu" && m.path.join("/") === p.join("/")) { launcherWin.shown = false; return; }
+      launcherWin.pendingPath = p;
+      if (!launcherWin.shown) launcherWin.show("menu");
+      launcherWin.item?.model.enter(p);
     }
     // A mode's own key: closes the launcher if it is open in that mode, else opens (or switches to) it.
     function toggleMode(mode: string): void {
@@ -175,6 +196,9 @@ ShellRoot {
     function isOpen(): bool { return launcherWin.shown && !!launcherWin.item?.visible; }
     function query(): string { return launcherWin.item?.model.query ?? ""; }
     function results(): string { return (launcherWin.item?.model.items ?? []).map(i => i.title).join("\n"); }
+    function resultBadges(): string { return (launcherWin.item?.model.items ?? []).map(i => i.badge ?? "").join("\n"); }
+    function menuPath(): string { return (launcherWin.item?.model.path ?? []).join("/"); }
+    function resultIds(): string { return (launcherWin.item?.model.items ?? []).map(i => i.id).join("\n"); }
     function selected(): int { return launcherWin.item?.model.selected ?? -1; }
     function scroll(notches: int): void { launcherWin.item?.scroll(notches); }
     function listY(): int { return launcherWin.item?.listY() ?? -1; }
