@@ -3,4 +3,5 @@
 
 import json
 
-print(json.dumps({"providers": [{"id": "claude", "ok": True, "pct": 42, "className": "low", "tooltip": ""}]}))
+TIP = "Claude\nSession  42%  ·  2h 10m  ·  ▲ 3 pts\nWeekly   10%  ·  3d 4h"
+print(json.dumps({"providers": [{"id": "claude", "ok": True, "pct": 42, "className": "low", "tooltip": TIP}]}))

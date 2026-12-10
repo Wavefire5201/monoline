@@ -29,6 +29,7 @@ PanelWindow {
   readonly property var tray: segs.tray ?? null
   readonly property var clock: segs.clock ?? null
   readonly property var sys: segs.sys ?? null
+  readonly property var ai: segs.ai ?? null
   readonly property var volume: segs.volume ?? null
   readonly property alias rightGroup: rightSide
   // Which segments show, by name. A binding, so a hidden segment's destroyed item drops out at once.
@@ -50,7 +51,7 @@ PanelWindow {
   Component { id: cTitle; Title { monitor: panel.monitor; maxWidth: Math.min(700, Math.max(0, rightSide.x - leftSide.width - 48 - centerSide.othersWidth)) } }
   Component { id: cTray; Tray { barWindow: panel } }
   Component { id: cPrivacy; PrivacySeg {} }
-  Component { id: cAi; AiSeg {} }
+  Component { id: cAi; AiSeg { barWindow: panel } }
   Component { id: cSys; SysSeg { barWindow: panel } }
   Component { id: cNetwork; NetworkSeg {} }
   Component { id: cBattery; BatterySeg {} }

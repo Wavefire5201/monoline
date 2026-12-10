@@ -25,6 +25,14 @@ for _ in $(seq 1 40); do
 done
 [[ $(seg ai) == true ]] || fail "ai segment hidden after setting a collector"
 
+# Its popup lists each limit of each provider: one header row, then Session and Weekly.
+$D ipc bar aiToggle
+waitfor '[[ $($D ipc debug ai | jq .open) == true ]]' "ai popup did not open"
+got=$($D ipc debug ai | jq -c '[.rows[] | .k]')
+[[ $got == '["Claude","Session","Weekly"]' ]] || fail "ai popup rows: $got"
+$D ipc bar aiToggle
+waitfor '[[ $($D ipc debug ai | jq .open) == false ]]' "ai popup did not close"
+
 # Opting out again hides it.
 jq '.aiCollector = ""' "$MONOLINE_CONFIG_DIR/settings.json" > .dev/t9.json
 mv .dev/t9.json "$MONOLINE_CONFIG_DIR/settings.json"

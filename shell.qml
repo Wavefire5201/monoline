@@ -142,6 +142,7 @@ ShellRoot {
     function trayToggle(): void { bars.instances[0]?.tray.toggle(); }
     function calendarToggle(): void { bars.instances[0]?.clock.calendar.toggle(); }
     function sysToggle(): void { const s = bars.instances[0]?.sys; if (s) { s.pinned = !s.pinned; s.overview.open = s.pinned; } }
+    function aiToggle(): void { const s = bars.instances[0]?.ai; if (s) { s.pinned = !s.pinned; s.popup.open = s.pinned; } }
   }
 
   // Introspection for tests (scripts/dev-nested.sh routes test calls here). It returns launcher
@@ -215,6 +216,7 @@ ShellRoot {
       return JSON.stringify({ open: c?.open ?? false, visible: c?.visible ?? false, month: c?.month ?? -1, year: c?.year ?? -1 });
     }
     function calendarShift(n: int): void { bars.instances[0]?.clock.calendar.shift(n); }
+    function ai(): string { const p = bars.instances[0]?.ai?.popup; return JSON.stringify({ open: p?.open ?? false, rows: p?.rows ?? [] }); }
     function sys(): string { return JSON.stringify({ open: bars.instances[0]?.sys.overview.open ?? false, info: Sys.info, rows: bars.instances[0]?.sys.overview.rows.length ?? 0 }); }
   }
 }
