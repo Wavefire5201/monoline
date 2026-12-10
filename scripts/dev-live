@@ -21,10 +21,12 @@ restart() {
 case "${1:-status}" in
   on)
     linked && {
-      echo "dev-live: already on"; exit 0
+      echo "dev-live: already on"
+      exit 0
     }
     [[ -e $link || -L $link ]] && {
-      echo "dev-live: $link exists and isn't a link here; move it first" >&2; exit 1
+      echo "dev-live: $link exists and isn't a link here; move it first" >&2
+      exit 1
     }
     mkdir -p "$(dirname "$link")"
     restart ln -s "$repo" "$link"
@@ -32,7 +34,8 @@ case "${1:-status}" in
     ;;
   off)
     linked || {
-      echo "dev-live: already off"; exit 0
+      echo "dev-live: already off"
+      exit 0
     }
     restart unlink "$link"
     echo "dev-live: off, the bar runs the installed $(pacman -Q monoline-git 2> /dev/null || echo copy)"
