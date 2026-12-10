@@ -265,7 +265,7 @@ How it stays small:
     scripts/dev-nested.sh start         # a nested Hyprland on workspace 10, with a headless 2560x1440 output
     scripts/dev-nested.sh run [--dbus]  # monoline inside it; --dbus gives it a private session bus
     tests/run.sh --unit                 # node and script tests (what CI runs)
-    tests/run.sh                        # those, then t1–t19 against the nested session
+    tests/run.sh                        # those, then t1–t20 against the nested session
     scripts/screenshots.sh              # regenerate docs/screenshots from fixed data
     scripts/lint.sh [--fix]             # qmllint, biome, ruff, shellcheck, shfmt
     scripts/install [--quick]           # lint and test, then install the last commit as a package and restart
