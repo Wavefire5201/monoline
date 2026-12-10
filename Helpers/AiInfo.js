@@ -22,3 +22,16 @@ function parse(tooltip) {
   }
   return out;
 }
+
+// The parts of a limit's rest the popup shows: when it resets, the pace (▲/▼ points) and any
+// other percentage (Antigravity's weekly). Arrows and words like "on track" are dropped.
+function brief(rest) {
+  const all = rest.join(" · ");
+  const reset = all.match(/\b(now|\d+d(?: \d+h)?|\d+h(?: \d+m)?|\d+m)\b/);
+  const pace = all.match(/([▲▼])\s*(\d+)/);
+  return {
+    reset: reset ? reset[1] : "",
+    pace: pace ? pace[1] + pace[2] : "",
+    extra: rest.filter(s => s.includes("%")),
+  };
+}

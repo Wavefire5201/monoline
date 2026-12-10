@@ -25,11 +25,19 @@ for _ in $(seq 1 40); do
 done
 [[ $(seg ai) == true ]] || fail "ai segment hidden after setting a collector"
 
-# Its popup lists each limit of each provider: one header row, then Session and Weekly.
+# Its popup has a line per limit, the provider named on its first, and one for a failing provider.
 $D ipc bar aiToggle
 waitfor '[[ $($D ipc debug ai | jq .open) == true ]]' "ai popup did not open"
 got=$($D ipc debug ai | jq -c '[.rows[] | .k]')
-[[ $got == '["Claude","Session","Weekly"]' ]] || fail "ai popup rows: $got"
+[[ $got == '["Session","Weekly","Gemini 5h","Claude/GPT 5h","cx"]' ]] || fail "ai popup rows: $got"
+got=$($D ipc debug ai | jq -r '.rows[] | [.s[][0]] | join("")' | sed 's/ *$//')
+want="Claude       Session        ██▌░░░  42%  2h 10m  ▲3
+             Weekly         ▋░░░░░  10%  3d 4h
+Antigravity  Gemini 5h      ░░░░░░   0%  4d 8h   ▲56   wk 93%↑
+             Claude/GPT 5h  ░░░░░░   0%  now     ▼100  wk 0%↓
+cx           token expired"
+[[ $got == "$want" ]] || fail "ai popup text:
+$got"
 $D ipc bar aiToggle
 waitfor '[[ $($D ipc debug ai | jq .open) == false ]]' "ai popup did not close"
 

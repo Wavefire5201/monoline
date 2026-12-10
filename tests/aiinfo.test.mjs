@@ -25,4 +25,23 @@ eq(
 eq("an error tooltip has no rows", A.parse("token expired"), { title: "token expired", rows: [], notes: [] });
 eq("nothing", A.parse(""), { title: "", rows: [], notes: [] });
 
+eq("brief: reset and pace", A.brief(["2d 9h", "▼58"]), { reset: "2d 9h", pace: "▼58", extra: [] });
+eq("brief: pace words and arrows dropped", A.brief(["5h 00m", "on track"]), { reset: "5h 00m", pace: "", extra: [] });
+eq("brief: spaced pace points", A.brief(["2h 10m", "▲ 3 pts"]), { reset: "2h 10m", pace: "▲3", extra: [] });
+eq(
+  "brief: reset inside a pace part, extra percentages kept",
+  A.brief(["→", "on track", "wk 93%↑", "▲56 (resets 4d 8h)"]),
+  {
+    reset: "4d 8h",
+    pace: "▲56",
+    extra: ["wk 93%↑"],
+  },
+);
+eq("brief: resets now", A.brief(["↓", "▼100", "wk 0%↓", "▼100 (resets now)"]), {
+  reset: "now",
+  pace: "▼100",
+  extra: ["wk 0%↓"],
+});
+eq("brief: nothing", A.brief([]), { reset: "", pace: "", extra: [] });
+
 done("aiinfo.test");
