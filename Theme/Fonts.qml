@@ -47,11 +47,20 @@ Singleton {
     command: ["fc-list", ":spacing=mono", "family"]
     stdout: StdioCollector { onStreamFinished: root.mono = [...new Set(text.split("\n").map(l => l.split(",")[0].trim()).filter(Boolean))] }
   }
-  // Every family for the font menu: Iosevka, then monospace ones, then the rest, each A–Z.
+  // Families that can set English text. Emoji and symbol fonts aren't (fontconfig calls Noto Color Emoji
+  // monospace), and picking one garbles every label in the shell.
+  property var text: []
+  Process {
+    id: textProc
+    command: ["fc-list", ":lang=en", "family"]
+    stdout: StdioCollector { onStreamFinished: root.text = [...new Set([].concat(...text.split("\n").map(l => l.split(","))).map(f => f.trim()).filter(Boolean))] }
+  }
+  // Every text family for the font menu: Iosevka, then monospace ones, then the rest, each A–Z.
   function families(): var {
     if (!root.mono.length && !monoProc.running) monoProc.running = true;
-    const mono = new Set(root.mono);
-    const sorted = [...new Set(root.system)].filter(f => f !== root.bundled).sort((a, b) => a.localeCompare(b));
+    if (!root.text.length && !textProc.running) textProc.running = true;
+    const mono = new Set(root.mono), text = new Set(root.text);
+    const sorted = [...new Set(root.system)].filter(f => f !== root.bundled && (!text.size || text.has(f))).sort((a, b) => a.localeCompare(b));
     return [root.bundled].concat(sorted.filter(f => mono.has(f)), sorted.filter(f => !mono.has(f)));
   }
   function isMono(family: string): bool { return family === root.bundled || root.mono.includes(family); }

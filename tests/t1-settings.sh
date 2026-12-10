@@ -41,6 +41,12 @@ $D ipc settings setFont Iosevka
 waitfam Iosevka
 [[ $($D ipc settings listFonts | head -1) == Iosevka ]] || fail "listFonts doesn't start with Iosevka"
 grep -qxF "$mono" <<< "$($D ipc settings listFonts)" || fail "listFonts lacks $mono"
+# Fonts that can't set English text (emoji, symbols) aren't offered: picking one garbles every label.
+emoji=$(fc-list ':lang=und-zsye' family | head -1 | cut -d, -f1)
+if [[ -n $emoji ]] && ! grep -qxF "$emoji" <<< "$(fc-list ':lang=en' family | tr ',' '\n')"; then
+  sleep 1 # the text-font list loads in the background on first use
+  ! grep -qxF "$emoji" <<< "$($D ipc settings listFonts)" || fail "listFonts offers the non-text font $emoji"
+fi
 
 $D ipc settings setLauncherLook palette
 sleep 0.5
