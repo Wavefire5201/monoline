@@ -26,7 +26,9 @@ optdepends=(
 makedepends=(git)
 provides=("$_name")
 conflicts=("$_name")
-source=("$_name::git+${MONOLINE_SRC:-$url}")
+# makepkg takes a local repository only as a file:// URL.
+_src=${MONOLINE_SRC:+file://$MONOLINE_SRC}
+source=("$_name::git+${_src:-$url}")
 sha256sums=(SKIP)
 
 pkgver() {
