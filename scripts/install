@@ -30,5 +30,5 @@ sudo pacman -U --noconfirm "$build"/monoline-git-*.pkg.tar.zst
 
 # Restart on the installed copy (the kill does nothing when it isn't running).
 monoline kill 2> /dev/null || true
-hyprctl dispatch "hl.exec_cmd('monoline')" > /dev/null
+hyprctl dispatch "hl.dsp.exec_cmd('monoline')" > /dev/null
 echo "installed $(pacman -Q monoline-git) and restarted"
