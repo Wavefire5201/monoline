@@ -102,7 +102,7 @@ Singleton {
       cat /proc/loadavg; echo @@; cat /proc/meminfo; echo @@; cat /proc/net/dev; echo @@
       ip route show default; echo @@; cat /proc/uptime; echo @@
       ${root.sensorsSh}; echo @@
-      timeout 2 df -l -B1 --output=source,fstype,size,used,target -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs 2>/dev/null; echo @@
+      timeout 2 df -l -B1 --output=source,fstype,size,used,avail,target -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs 2>/dev/null; echo @@
       ip -br -4 addr`]
     stdout: StdioCollector { onStreamFinished: root.sampleDetail(text) }
   }

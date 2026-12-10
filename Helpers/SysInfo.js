@@ -51,22 +51,23 @@ function disks(text) {
   const seen = new Set(),
     out = [];
   for (const line of String(text).split("\n").slice(1)) {
-    const m = line.match(/^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(.+)$/);
+    const m = line.match(/^(\S+)\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/);
     if (!m || seen.has(m[1])) continue;
-    const mount = m[5].trim();
+    const mount = m[6].trim();
     if (/^\/(boot|efi)(\/|$)/.test(mount)) continue;
     seen.add(m[1]);
-    out.push({ mount, size: Number(m[3]), used: Number(m[4]) });
+    // avail, not size - used: ext4 keeps ~5% for root, which no program of yours can fill.
+    out.push({ mount, size: Number(m[3]), used: Number(m[4]), avail: Number(m[5]) });
   }
   return out;
 }
 
-// "887 G", "7.9 T", "1.2 M": one decimal under 10, decimal units like df -H.
+// "826 G", "7.2 T", "1.2 M": one decimal under 10, binary units like df -h and free -h.
 function bytes(n) {
   const u = ["B", "K", "M", "G", "T", "P"];
   let i = 0;
   while (n >= 1000 && i < u.length - 1) {
-    n /= 1000;
+    n /= 1024;
     i++;
   }
   return `${i > 0 && n < 10 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;

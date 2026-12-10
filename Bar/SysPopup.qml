@@ -41,8 +41,8 @@ BarPopup {
       out.push({ rule: "disks" });
       const w = Math.max(...i.disks.map(d => d.mount.length), 4);
       for (const d of i.disks)
-        out.push({ k: "", s: [[d.mount.padEnd(w + 2, " "), Theme.fg]].concat(root.bar(d.used / d.size),
-                    [[root.pctOf(d.used / d.size), Theme.fg], [` · ${SysInfo.bytes(d.size - d.used)} free`, Theme.dim]]) });
+        out.push({ k: "", s: [[d.mount.padEnd(w + 2, " "), Theme.fg]].concat(root.bar(d.used / (d.used + d.avail)),
+                    [[root.pctOf(d.used / (d.used + d.avail)), Theme.fg], [` · ${SysInfo.bytes(d.avail)} free`, Theme.dim]]) });
       if (i.iface) {
         out.push({ rule: `net · ${i.iface}${i.ip ? " · " + i.ip : ""}` });
         out.push({ k: "", s: [["↓ ", Theme.green], [root.rate(i.rx).padEnd(12, " "), Theme.fg], ["↑ ", Theme.aqua], [root.rate(i.tx), Theme.fg]] });
