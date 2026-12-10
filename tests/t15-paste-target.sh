@@ -6,7 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t15-config MONOLINE_STATE_DIR=$PWD/.dev/t15-state MONOLINE_CACHE_DIR=$PWD/.dev/t15-cache
-export CLIPHIST_DB_PATH=$PWD/.dev/t15-clip/db
 paste() { (
   source .dev/nested.env
   WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2> /dev/null
@@ -31,7 +30,7 @@ $D run
 nested hyprctl dispatch 'hl.dsp.focus({ workspace = 7 })' > /dev/null # an empty one: focus falls back to t15-other
 reader t15-other
 reader t15-under
-printf 'probe' | cliphist store
+printf 'probe' | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == "probe" && $(L settled) == true ]]' "probe not on top"
 kill "$(nested hyprctl clients -j | jq -r '.[] | select(.class == "t15-under") | .pid')"

@@ -79,6 +79,8 @@ then switch back and unlock.
 
 - **Modes:** run, apps, clipboard and emoji. `Tab` cycles between them.
 - **Two looks:** `fzf` (list and preview) and `palette` (one centred column).
+- **Clipboard history** keeps every copy and searches the whole text of each, fzf-style. `type:image`
+  (or `text`, `link`, `color`, `file`) and `app:kitty` narrow it down.
 - **Clipboard preview:**
   - links get a card with the page title, description and banner;
   - images are shown at full size;
@@ -105,7 +107,7 @@ You need:
 - **Quickshell:** upstream 0.3 or later, or the noctalia-qs fork. The full test suite passes on
   upstream 0.3.2 and noctalia-qs 0.0.12, both on Qt 6.12.
 - **PipeWire.**
-- **Command-line tools:** `python3`, `jq`, `cliphist`, `wl-clipboard`, `qalc`, `curl`, `rsvg-convert` and
+- **Command-line tools:** `python3`, `sqlite3`, `jq`, `wl-clipboard`, `qalc`, `curl`, `rsvg-convert` and
   ImageMagick 7 (`magick`).
 - **A font:** Iosevka ships in `assets/fonts` and is the default. Any installed family can be picked
   instead.
@@ -137,7 +139,8 @@ Actions whose tool isn't installed don't show up.
 
 2. Start it from Hyprland with `monoline` (`~/.local/share/monoline/bin/monoline` from a clone) rather
    than bare `qs`: it sets the allocator option that keeps memory down (see Memory). The clipboard
-   watchers fill cliphist. `clip-store` also records when each copy was made and from which app.
+   watchers keep every copy, with when and from which app, in `~/.local/state/monoline/clipboard.db`.
+   An existing cliphist history is imported once, and cliphist's own database is left alone.
 
    ```lua
    hl.exec_cmd("monoline")
@@ -190,6 +193,7 @@ There are three ways to change settings. All of them apply at once, with no rest
 | `aiOrder` | `claude,codex,codex2,antigravity,opencode` | AI usage segment order |
 | `aiCodex2Profile` | `""` | passed to the collector as `--codex2-profile`, for a second Codex account |
 | `aiInterval` | `120` | AI usage refresh, in seconds |
+| `clipboardKeepDays` | `0` | drop clipboard history older than this; `0` keeps it all (pins always stay) |
 | `launchPrefix` | `[]` | run apps through a launcher, e.g. `["app2unit", "--"]` or `["uwsm", "app", "--"]` (as `entry.desktop[:action]`); empty runs Exec |
 | `lockScreen` | `false` | monoline's own lock screen (see Lock, idle and polkit) |
 | `idleLockMinutes` | `0` | lock after this much idle time; `0` off |
@@ -198,7 +202,7 @@ There are three ways to change settings. All of them apply at once, with no rest
 
 Where monoline keeps its files:
 
-- **State** (launcher ranking, emoji use, clipboard pins): `~/.local/state/monoline`
+- **State** (launcher ranking, emoji use, clipboard history): `~/.local/state/monoline`
   (`$XDG_STATE_HOME`, or `$MONOLINE_STATE_DIR`).
 - **Caches** (icons, thumbnails, link cards): `~/.cache/monoline` (`$XDG_CACHE_HOME`, or
   `$MONOLINE_CACHE_DIR`).
@@ -260,12 +264,12 @@ How it stays small:
     scripts/dev-nested.sh start         # a nested Hyprland on workspace 10, with a headless 2560x1440 output
     scripts/dev-nested.sh run [--dbus]  # monoline inside it; --dbus gives it a private session bus
     tests/run.sh --unit                 # node and script tests (what CI runs)
-    tests/run.sh                        # those, then t1–t18 against the nested session
+    tests/run.sh                        # those, then t1–t19 against the nested session
     scripts/screenshots.sh              # regenerate docs/screenshots from fixed data
     scripts/lint.sh [--fix]             # qmllint, biome, ruff, shellcheck, shfmt
     scripts/install [--quick]           # lint and test, then install the last commit as a package and restart
 
-The nested tests use their own config, state, cache and cliphist database, and never touch the running
+The nested tests use their own config, state, cache and clipboard history, and never touch the running
 shell. Two exceptions: `t3` and `t5` read the real session bus and default sink, and `t5` nudges the volume
 (1%, then one 5% bar step) and puts it back. The nested harness assumes a 2560x1440 test output and workspace 10.
 

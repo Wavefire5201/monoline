@@ -11,7 +11,7 @@ arch=(any)
 url="https://github.com/Wavefire5201/monoline"
 license=(MIT)
 # noctalia-qs provides quickshell too.
-depends=(hyprland quickshell pipewire python jq cliphist wl-clipboard libqalculate curl librsvg imagemagick)
+depends=(hyprland quickshell pipewire python sqlite jq wl-clipboard libqalculate curl librsvg imagemagick)
 optdepends=(
   'libnotify: notifications from launcher actions'
   'satty: edit clipboard images'

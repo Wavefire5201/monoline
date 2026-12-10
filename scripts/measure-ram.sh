@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # USS / PSS / JS heap of monoline in the nested session: idle, then after each kind of launcher use.
-# Needs `scripts/dev-nested.sh start`. Measures with the clipboard history at CLIPHIST_DB_PATH (read-only);
-# the dev default is empty.
+# Needs `scripts/dev-nested.sh start`. CLIP_DB=/path/to/clipboard.db measures with a copy of that history;
+# the default is empty.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/ram-config MONOLINE_STATE_DIR=$PWD/.dev/ram-state
+rm -rf "$MONOLINE_STATE_DIR"
+mkdir -p "$MONOLINE_STATE_DIR"
+[[ -n ${CLIP_DB:-} ]] && sqlite3 "$CLIP_DB" ".backup '$MONOLINE_STATE_DIR/clipboard.db'"
 m() {
   local pid
   pid=$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')

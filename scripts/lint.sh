@@ -22,7 +22,8 @@ files() { git ls-files --cached --others --exclude-standard "$@"; }
 mapfile -t qml < <(files '*.qml')
 mapfile -t js < <(files 'Helpers/*.js')
 mapfile -t mjs < <(files '*.mjs')
-mapfile -t py < <(files '*.py')
+# Python: *.py, and extensionless scripts by their #! line (scripts/clip-db).
+mapfile -t py < <(files | while read -r f; do [[ -f $f && ($f == *.py || ($f != *.* && $(head -c 40 "$f" | tr -d '\0') =~ ^\#!.*python)) ]] && echo "$f"; done)
 mapfile -t sh < <(files | while read -r f; do [[ -f $f && $(head -c 32 "$f" | tr -d '\0') =~ ^\#!.*sh ]] && echo "$f"; done)
 
 tool() { if command -v "$1" > /dev/null; then "$@"; else uvx --quiet --from "$1-py" "$@"; fi; }

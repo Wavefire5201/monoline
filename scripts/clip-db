@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""monoline's clipboard history: $MONOLINE_STATE_DIR/clipboard.db (SQLite).
+
+  clip-db store              store stdin (the wl-paste --watch hook; scripts/clip-store runs this)
+  clip-db init [THUMB_DIR]   create the database, import cliphist once, drop thumbnails of gone entries
+  clip-db list [N]           id<TAB>preview, the order the launcher shows (pins first, then newest)
+  clip-db get ID             an entry's bytes, to stdout
+  clip-db delete ID...       delete entries
+  clip-db delete-app CLASS   delete everything copied from an app
+  clip-db pin|unpin ID       pin to the top / unpin
+  clip-db thumbs DIR ID...   PNG thumbnails (DIR/ID.png, 480x270 at most); prints the ids that have one
+  clip-db full DIR ID        the whole image as DIR/ID.full.png; prints ok
+
+The shell reads the database directly with sqlite3. Every change rewrites clipboard.stamp, which it watches.
+"""
+
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+home = Path.home()
+STATE = Path(
+    os.environ.get("MONOLINE_STATE_DIR") or Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state") / "monoline"
+)
+CONFIG = Path(
+    os.environ.get("MONOLINE_CONFIG_DIR") or Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "monoline"
+)
+DB = STATE / "clipboard.db"
+STAMP = STATE / "clipboard.stamp"
+MAX_BYTES = 64 << 20  # a bigger copy is not stored
+SEARCH_CHARS = 256 << 10  # search covers this much of a text entry
+PREVIEW_CHARS = 600
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS clips(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,  -- never reused, so thumbnails keyed by id stay right
+  hash TEXT NOT NULL UNIQUE,
+  mime TEXT NOT NULL,
+  kind TEXT NOT NULL,                    -- text, link, color, file or image
+  data BLOB NOT NULL,
+  search TEXT NOT NULL,                  -- the text (images: "image png 640x480")
+  preview TEXT NOT NULL,                 -- one line, whitespace collapsed
+  bytes INTEGER NOT NULL,
+  w INTEGER, h INTEGER, chars INTEGER, words INTEGER, lines INTEGER,
+  app TEXT NOT NULL DEFAULT '',
+  first_at INTEGER NOT NULL,              -- times in milliseconds: a re-copy in the same second still
+  last_at INTEGER NOT NULL,               -- moves above the copies before it
+  pinned_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS clips_last ON clips(last_at DESC);
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);
+"""
+ORDER = "ORDER BY pinned_at IS NULL, pinned_at DESC, last_at DESC, id DESC"
+
+IMAGE_MAGIC = [
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"GIF8", "image/gif"),
+    (b"BM", "image/bmp"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+]
+COLOR = re.compile(r"#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(?:rgba?|hsla?)\([^()]*\)", re.I)
+URL = re.compile(r"https?://\S+", re.I)
+
+
+def connect():
+    STATE.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(DB, timeout=10)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.executescript(SCHEMA)
+    return db
+
+
+def touch():
+    STAMP.write_text(f"{time.time()}\n")
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def image_mime(data):
+    for magic, mime in IMAGE_MAGIC:
+        if data.startswith(magic):
+            return mime
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def image_size(data):
+    try:
+        out = subprocess.run(
+            ["magick", "identify", "-format", "%w %h\n", "-"], input=data, capture_output=True, check=False, timeout=10
+        )
+        w, h = out.stdout.decode().split("\n")[0].split()
+        return int(w), int(h)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0, 0
+
+
+def text_kind(t):
+    s = t.strip()
+    if COLOR.fullmatch(s):
+        return "color"
+    if URL.fullmatch(s):
+        return "link"
+    lines = [x for x in s.splitlines() if x.strip()]
+    if lines and all(x.startswith("file://") or (x.startswith("/") and os.path.exists(x)) for x in lines):
+        return "file"
+    return "text"
+
+
+def describe(data):
+    """mime, kind, search, preview, w, h, chars, words, lines."""
+    mime = image_mime(data)
+    if mime:
+        w, h = image_size(data)
+        label = f"image {mime.split('/')[1]} {w}x{h}"
+        return mime, "image", label, label, w, h, None, None, None
+    t = data.decode("utf-8", "replace")
+    lines = t.count("\n") + (1 if t and not t.endswith("\n") else 0)
+    preview = " ".join(t.split())[:PREVIEW_CHARS]
+    return "text/plain", text_kind(t), t[:SEARCH_CHARS], preview, None, None, len(t), len(t.split()), lines
+
+
+def active_class():
+    try:
+        out = subprocess.run(["hyprctl", "activewindow", "-j"], capture_output=True, check=False, timeout=2)
+        return (json.loads(out.stdout or b"{}") or {}).get("class") or ""
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return ""
+
+
+def put(db, data, at, app, pinned_at=None):
+    """Insert, or move an existing copy to its new time (it keeps the app it was first copied from)."""
+    h = hashlib.sha256(data).hexdigest()
+    cur = db.execute(
+        "UPDATE clips SET last_at = max(last_at, ?), pinned_at = coalesce(?, pinned_at) WHERE hash = ?",
+        (at, pinned_at, h),
+    )
+    if cur.rowcount:
+        return
+    mime, kind, search, preview, w, h_, chars, words, lines = describe(data)
+    db.execute(
+        "INSERT INTO clips(hash, mime, kind, data, search, preview, bytes, w, h, chars, words, lines, app,"
+        " first_at, last_at, pinned_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (h, mime, kind, data, search, preview, len(data), w, h_, chars, words, lines, app, at, at, pinned_at),
+    )
+
+
+def keep_days():
+    try:
+        return max(0, int(json.loads((CONFIG / "settings.json").read_text()).get("clipboardKeepDays", 0)))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 0
+
+
+def prune(db):
+    days = keep_days()
+    if days:
+        db.execute("DELETE FROM clips WHERE pinned_at IS NULL AND last_at < ?", (now_ms() - days * 86400_000,))
+
+
+def cmd_store(_):
+    # Password managers mark their copies sensitive; a clear leaves nothing to store.
+    if os.environ.get("CLIPBOARD_STATE", "data") != "data":
+        return 0
+    data = sys.stdin.buffer.read(MAX_BYTES + 1)
+    if not data.strip() or len(data) > MAX_BYTES:
+        return 0
+    with connect() as db:
+        put(db, data, now_ms(), active_class())
+        prune(db)
+    touch()
+    return 0
+
+
+def import_cliphist(db):
+    """Once: cliphist's entries (with clip-store's old clip-meta.tsv times and apps) and the old pins."""
+    if db.execute("SELECT 1 FROM meta WHERE key = 'cliphist-imported'").fetchone():
+        return
+    meta = {}
+    try:
+        for line in (STATE / "clip-meta.tsv").read_text().splitlines():
+            f = line.split("\t")
+            if len(f) >= 3 and f[1].isdigit():
+                meta[f[0]] = (int(f[1]) * 1000, "" if f[2] == "-" else f[2])
+    except OSError:
+        pass
+    try:
+        listed = subprocess.run(["cliphist", "list"], capture_output=True, check=False, timeout=30).stdout.decode(
+            "utf-8", "replace"
+        )
+    except (OSError, subprocess.SubprocessError):
+        listed = ""
+    # Newest first; an entry without a recorded time gets one just before the next newer entry's.
+    floor, entries = now_ms(), []
+    for line in listed.splitlines():
+        cid = line.split("\t", 1)[0]
+        t, app = meta.get(cid, (None, ""))
+        t = t if t is not None and t <= floor else floor - 1
+        floor = t
+        entries.append((cid, t, app))
+    for cid, t, app in reversed(entries):
+        try:
+            data = subprocess.run(["cliphist", "decode", cid], capture_output=True, check=False, timeout=30).stdout
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if data.strip() and len(data) <= MAX_BYTES:
+            put(db, data, t, app)
+    try:
+        pins = json.loads((STATE / "pins" / "pins.json").read_text())
+    except (OSError, ValueError):
+        pins = []
+    for p in reversed(pins):  # the first pin is the newest
+        try:
+            data = (STATE / "pins" / p["file"]).read_bytes()
+            put(db, data, int(p["at"]) * 1000, "", pinned_at=int(p["at"]) * 1000)
+        except (OSError, KeyError, ValueError, TypeError):
+            continue
+    db.execute("INSERT OR REPLACE INTO meta VALUES ('cliphist-imported', ?)", (str(int(time.time())),))
+
+
+def cmd_init(args):
+    with connect() as db:
+        import_cliphist(db)
+        prune(db)
+        ids = {str(r[0]) for r in db.execute("SELECT id FROM clips WHERE mime LIKE 'image/%'")}
+    if args:  # thumbnails of entries no longer stored go: they may be private screenshots
+        d = Path(args[0])
+        for f in d.glob("*.png") if d.is_dir() else []:
+            if f.name.split(".")[0] not in ids:
+                f.unlink(missing_ok=True)
+    touch()
+    return 0
+
+
+def cmd_list(args):
+    n = int(args[0]) if args else -1
+    with connect() as db:
+        for i, p in db.execute(f"SELECT id, preview FROM clips {ORDER} LIMIT ?", (n,)):  # noqa: S608 (a constant)
+            print(f"{i}\t{p}")
+    return 0
+
+
+def data_of(db, cid):
+    row = db.execute("SELECT data FROM clips WHERE id = ?", (cid,)).fetchone()
+    return row[0] if row else None
+
+
+def cmd_get(args):
+    with connect() as db:
+        data = data_of(db, args[0])
+    if data is None:
+        return 1
+    sys.stdout.buffer.write(data)
+    return 0
+
+
+def cmd_delete(args):
+    with connect() as db:
+        db.executemany("DELETE FROM clips WHERE id = ?", [(a,) for a in args])
+    touch()
+    return 0
+
+
+def cmd_delete_app(args):
+    with connect() as db:
+        n = db.execute("DELETE FROM clips WHERE app = ? AND pinned_at IS NULL", (args[0],)).rowcount
+    touch()
+    print(n)
+    return 0
+
+
+def cmd_pin(args, on=True):
+    with connect() as db:
+        db.execute("UPDATE clips SET pinned_at = ? WHERE id = ?", (now_ms() if on else None, args[0]))
+    touch()
+    return 0
+
+
+def magick(db, cid, out, *opts):
+    if out.exists() and out.stat().st_size:
+        return True
+    data = data_of(db, cid)
+    if data is None:
+        return False
+    tmp = out.with_suffix(".tmp")
+    r = subprocess.run(["magick", "-", *opts, f"png:{tmp}"], input=data, capture_output=True, check=False, timeout=60)
+    if r.returncode or not tmp.exists():
+        tmp.unlink(missing_ok=True)
+        return False
+    tmp.replace(out)
+    return True
+
+
+def cmd_thumbs(args):
+    d = Path(args[0])
+    d.mkdir(parents=True, exist_ok=True)
+    with connect() as db:
+        for cid in args[1:]:
+            if magick(db, cid, d / f"{cid}.png", "-thumbnail", "480x270>"):
+                print(cid, flush=True)
+    return 0
+
+
+def cmd_full(args):
+    d = Path(args[0])
+    d.mkdir(parents=True, exist_ok=True)
+    with connect() as db:
+        if magick(db, args[1], d / f"{args[1]}.full.png"):
+            print("ok")
+    return 0
+
+
+COMMANDS = {
+    "store": (cmd_store, 0),
+    "init": (cmd_init, 0),
+    "list": (cmd_list, 0),
+    "get": (cmd_get, 1),
+    "delete": (cmd_delete, 1),
+    "delete-app": (cmd_delete_app, 1),
+    "pin": (cmd_pin, 1),
+    "unpin": (lambda a: cmd_pin(a, False), 1),
+    "thumbs": (cmd_thumbs, 1),
+    "full": (cmd_full, 2),
+}
+
+if __name__ == "__main__":
+    name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if name not in COMMANDS or len(args) < COMMANDS[name][1]:
+        sys.exit(__doc__)
+    sys.exit(COMMANDS[name][0](args))

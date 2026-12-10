@@ -39,12 +39,12 @@ mkdir -p "$S/config" "$S/clip" "$OUT"
 echo '{"aiCollector": ""}' > "$S/config/settings.json"
 
 # Clipboard, oldest first.
-printf 'meet by the north trailhead at 7\nbring the tent pegs' | cliphist store
-printf 'Rectangle {\n  color: Theme.bg\n  border { width: 1; color: Theme.line }\n}' | cliphist store
-printf '#a7c080' | cliphist store
+printf 'meet by the north trailhead at 7\nbring the tent pegs' | scripts/clip-store
+printf 'Rectangle {\n  color: Theme.bg\n  border { width: 1; color: Theme.line }\n}' | scripts/clip-store
+printf '#a7c080' | scripts/clip-store
 magick -size 960x540 radial-gradient:'#a7c080'-'#2d353b' \( -size 960x540 xc:none -stroke '#d3c6aa' -strokewidth 1 \
-  -fill none -draw 'line 0,270 960,270' -draw 'line 480,0 480,540' \) -composite png:- | cliphist store
-printf 'https://quickshell.org/' | cliphist store
+  -fill none -draw 'line 0,270 960,270' -draw 'line 480,0 480,540' \) -composite png:- | scripts/clip-store
+printf 'https://quickshell.org/' | scripts/clip-store
 
 $D start
 $D run --dbus

@@ -6,7 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t8-config MONOLINE_STATE_DIR=$PWD/.dev/t8-state MONOLINE_CACHE_DIR=$PWD/.dev/t8-cache
-export CLIPHIST_DB_PATH=$PWD/.dev/t8-clip/db
 paste() { (
   source .dev/nested.env
   WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2> /dev/null

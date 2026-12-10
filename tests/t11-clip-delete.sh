@@ -5,11 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t11-config MONOLINE_STATE_DIR=$PWD/.dev/t11-state MONOLINE_CACHE_DIR=$PWD/.dev/t11-cache
-export CLIPHIST_DB_PATH=$PWD/.dev/t11-clip/db
 
-rm -rf .dev/t11-clip "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR" "$MONOLINE_CACHE_DIR"
-mkdir -p .dev/t11-clip
-for w in one two three four; do printf 'entry %s' "$w" | cliphist store; done
+rm -rf "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR" "$MONOLINE_CACHE_DIR"
+for w in one two three four; do printf 'entry %s' "$w" | scripts/clip-store; done
 
 $D run
 L open clip
@@ -24,7 +22,7 @@ n=$(L results | wc -l)
 [[ $(L selected) == 1 ]] || fail "selection jumped to $(L selected) after delete, want 1 (the next entry)"
 [[ $(L results | sed -n 2p) == "entry two" ]] || fail "row 2 is '$(L results | sed -n 2p)', want 'entry two'"
 sleep 1
-[[ $(cliphist list | wc -l) == 3 ]] || fail "cliphist still has $(cliphist list | wc -l) entries"
+[[ $(clips | wc -l) == 3 ]] || fail "the history still has $(clips | wc -l) entries"
 L close
 
 # Copy an older entry (⇧↵ closes), with the real wl-paste hook storing it like a live session does.
@@ -33,7 +31,7 @@ nested setsid wl-paste --type text --watch scripts/clip-store > /dev/null 2>&1 &
 watcher=$!
 trap 'kill $watcher 2>/dev/null' EXIT
 sleep 0.5
-before=$(cliphist list | wc -l)
+before=$(clips | wc -l)
 L open clip
 waitfor '[[ $(L results | sed -n 3p) == "entry one" ]]' "row 3 is '$(L results | sed -n 3p)', want 'entry one'"
 $D type -k Down -k Down
@@ -46,13 +44,13 @@ waitfor '[[ $(L settled) == true ]]' "launcher did not settle"
 [[ $(L results | head -1) == "entry one" ]] || fail "first row on reopen is '$(L results | head -1)', want the entry just copied"
 sleep 1.5
 [[ $(L results | head -1) == "entry one" ]] || fail "first row became '$(L results | head -1)' after the list reloaded"
-[[ $(cliphist list | head -1 | cut -f2) == "entry one" ]] || fail "the hook did not store the copy"
-[[ $(cliphist list | wc -l) == "$before" ]] || fail "cliphist has $(cliphist list | wc -l) entries, want $before (deduplicated)"
+[[ $(clips | head -1 | cut -f2) == "entry one" ]] || fail "the hook did not store the copy"
+[[ $(clips | wc -l) == "$before" ]] || fail "the history has $(clips | wc -l) entries, want $before (deduplicated)"
 L close
 
 # Copied from elsewhere while closed (an emoji, an answer, any app): first on the next open, right away.
 printf 'copied elsewhere' | nested wl-copy
-waitfor '[[ $(cliphist list | head -1 | cut -f2) == "copied elsewhere" ]]' "the hook did not store the outside copy"
+waitfor '[[ $(clips | head -1 | cut -f2) == "copied elsewhere" ]]' "the hook did not store the outside copy"
 sleep 0.3
 L open clip
 waitfor '[[ $(L settled) == true ]]' "launcher did not settle"

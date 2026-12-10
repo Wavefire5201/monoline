@@ -43,10 +43,10 @@ Scope {
       // ":name" picks an emoji; otherwise answers and commands sit above apps, clipboard hits below.
       next = q.startsWith(":") ? emoji.query(q.slice(1), 60)
            : cmds.menuOf(q) ? cmds.query(q, 200)  // "settings", "font …": the menu alone
-           : calc.query(q).concat(cmds.query(q, 5), apps.query(q), q ? clip.query(q, 3) : []);
+           : calc.query(q).concat(cmds.query(q, 5), apps.query(q), q ? clip.query(q, 3, false) : []);
       break;
     case "apps": next = apps.query(q); break;
-    case "clip": next = clip.query(q, 100); break;
+    case "clip": next = clip.query(q, 100, true); break;
     case "emoji": next = emoji.query(q, 300); break;
     case "help": next = help.query(q); break;
     default: next = [];
@@ -59,7 +59,7 @@ Scope {
     model.wantDetail();
     if (!keep) { perfLog.push({ k: "search", mode: model.mode, n: q.length, ms: Date.now() - t0 }); if (perfLog.length > 400) perfLog.splice(0, 200); }
   }
-  readonly property int total: mode === "clip" ? clip.entries.length : mode === "emoji" ? (emoji.list?.length ?? 0)
+  readonly property int total: mode === "clip" ? clip.total : mode === "emoji" ? (emoji.list?.length ?? 0)
                              : mode === "help" ? help.items.length : apps.total
   readonly property var current: items[selected] ?? null
   readonly property var actions: current?.actions ?? []

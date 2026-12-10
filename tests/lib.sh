@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Helpers for the nested tests (t*.sh), sourced from the repo root.
 D=scripts/dev-nested.sh
+# The shell imports cliphist's history once into a new store: never the live one.
+export CLIPHIST_DB_PATH=$PWD/.dev/clip/db
+# The clipboard history (scripts/clip-db) under the test's MONOLINE_STATE_DIR: id<TAB>preview, newest first.
+clips() { python3 -I scripts/clip-db list; }
 
 # Fails the test, naming the line(s) it was called from.
 fail() {

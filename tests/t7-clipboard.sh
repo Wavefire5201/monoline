@@ -1,20 +1,18 @@
 #!/usr/bin/env bash
-# Clipboard mode lists text, image (with thumbnail) and link entries from cliphist, filters,
-# and Enter pastes the entry (the copy checked with wl-paste on the nested display). Uses a private cliphist DB
-# and cache dir. The link card needs the network; without it that check is skipped, not failed.
+# Clipboard mode lists text, image (with thumbnail) and link entries from the history, filters,
+# and Enter pastes the entry (the copy checked with wl-paste on the nested display). Uses private state
+# and cache dirs. The link card needs the network; without it that check is skipped, not failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t7-config MONOLINE_STATE_DIR=$PWD/.dev/t7-state MONOLINE_CACHE_DIR=$PWD/.dev/t7-cache
-export CLIPHIST_DB_PATH=$PWD/.dev/t7-clip/db
 
-rm -rf .dev/t7-clip "$MONOLINE_CACHE_DIR" "$MONOLINE_STATE_DIR"
-mkdir -p .dev/t7-clip
-printf 'hello from monoline\nsecond line' | cliphist store
-magick -size 320x180 gradient:'#1db954-#0b3d24' png:- | cliphist store
-printf 'https://example.com/' | cliphist store
+rm -rf "$MONOLINE_CACHE_DIR" "$MONOLINE_STATE_DIR"
+printf 'hello from monoline\nsecond line' | scripts/clip-store
+magick -size 320x180 gradient:'#1db954-#0b3d24' png:- | scripts/clip-store
+printf 'https://example.com/' | scripts/clip-store
 long='https://example.com/a/really/long/path/that/goes/on/and/on/well/past/the/preview/pane/width/index.html'
-printf '%s' "$long" | cliphist store
+printf '%s' "$long" | scripts/clip-store
 
 $D run
 L open clip
@@ -51,7 +49,7 @@ $D type 'hello'
 waitfor '[[ $(L results | head -1) == "hello from monoline"* ]]' "filter did not find the text entry"
 $D type -k Return
 waitfor '[[ $(L isOpen) == false ]]' "launcher stayed open after copying"
-# The copy runs detached (cliphist decode | wl-copy), so give it a moment.
+# The copy runs detached (clip-db get | wl-copy), so give it a moment.
 paste() { (
   source .dev/nested.env
   WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2> /dev/null
@@ -65,7 +63,8 @@ waitfor '[[ $(L isOpen) == true ]]' "launcher did not open"
 $D type 'hello from'
 waitfor '[[ $(L results) == *"hello from monoline"* ]]' "run mode did not include the clipboard match"
 $D type -k Escape
-# Deleting an image entry deletes its thumbnail; thumbnails of entries gone from cliphist are pruned.
+# Deleting an image entry deletes its thumbnail; thumbnails of entries gone from the history are pruned
+# when the shell starts.
 # Open the actions list and run the one whose title starts with $1.
 pick() {
   $D type -M ctrl l -m ctrl
@@ -80,17 +79,18 @@ pick() {
 }
 thumbs() { fd -e png -E '*.full.png' . "$MONOLINE_CACHE_DIR/clip" 2> /dev/null | wc -l; } # row thumbnails
 fulls() { fd -g '*.full.png' . "$MONOLINE_CACHE_DIR/clip" 2> /dev/null | wc -l; }         # full decodes for the preview
-magick -size 64x64 xc:'#d699b6' png:- | cliphist store
+magick -size 64x64 xc:'#d699b6' png:- | scripts/clip-store
 L open clip
 waitfor '[[ $(thumbs) == 2 ]]' "want 2 thumbnails, have $(thumbs)"
 waitfor '[[ $(L results | head -1) == image* ]]' "newest row should be the new image: $(L results | head -1)"
 pick delete
 waitfor '[[ $(thumbs) == 1 ]]' "deleting the image left its thumbnail ($(thumbs) thumbnails)"
-[[ $(cliphist list | grep -c 'binary data') == 1 ]] || fail "image entry not deleted from cliphist"
+waitfor '[[ $(clips | grep -c $'"'"'\timage '"'"') == 1 ]]' "image entry not deleted from the history"
 L close
-cliphist list | grep -F 'binary data' | cliphist delete
+python3 -I scripts/clip-db delete "$(clips | grep $'\timage ' | cut -f1)"
+$D run
 L open clip
-waitfor '[[ $(thumbs) == 0 ]]' "thumbnail of an entry gone from cliphist was not pruned"
+waitfor '[[ $(thumbs) == 0 ]]' "thumbnail of an entry gone from the history was not pruned"
 [[ $(fulls) == 0 ]] || fail "full-size decodes of deleted images were left behind ($(fulls))"
 L close
 
@@ -100,7 +100,7 @@ mkdir -p .dev/slowbin
 printf '#!/bin/sh\nsleep 1.5\nexec /usr/bin/magick "$@"\n' > .dev/slowbin/magick
 chmod +x .dev/slowbin/magick
 PATH=$PWD/.dev/slowbin:$PATH $D run
-magick -size 320x180 xc:'#a7c080' png:- | cliphist store
+magick -size 320x180 xc:'#a7c080' png:- | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == image* ]]' "new image row missing: $(L results | head -1)"
 $D type -M ctrl l -m ctrl
@@ -150,14 +150,14 @@ for want in '"source","t7src"' '"lines",2' '"words",5' '"chars",27'; do
   [[ $rows == *"[$want]"* ]] || fail "preview rows lack [$want]: $rows"
 done
 [[ $rows == *'"copied","'* ]] || fail "preview rows lack the copy time: $rows"
-# Multi-line text previews with its line breaks (cliphist's list collapses them).
+# Multi-line text previews with its line breaks (the list's one-line preview collapses them).
 waitfor '[[ $(L previewText) == $'"'"'meta probe\nsecond line here'"'"' ]]' "preview text is '$(L previewText)'"
 L close
 kpid=$(nested hyprctl clients -j | jq -r '.[] | select(.class == "t7src") | .pid')
 [[ -n $kpid ]] && kill "$kpid"
 
 # Images: a full-size preview (not the 480 px row thumbnail) and an "edit" action that opens satty.
-magick -size 1200x600 xc:'#7fbbb3' png:- | cliphist store
+magick -size 1200x600 xc:'#7fbbb3' png:- | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == image* ]]' "new image not on top"
 waitfor '[[ $(L previewImage) == *full.png ]]' "image preview is not the full image: $(L previewImage)"
@@ -172,7 +172,7 @@ kill "$spid"
 rm -f .dev/t7-pasted.txt
 nested setsid kitty --class kitty-t7paste -e sh -c "stty raw -echo; head -c 11 > $PWD/.dev/t7-pasted.txt" > /dev/null 2>&1 &
 waitfor '[[ $(nested hyprctl activewindow -j | jq -r .class) == kitty-t7paste ]]' "paste target did not get focus"
-printf 'paste probe' | cliphist store
+printf 'paste probe' | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == "paste probe" ]]' "paste probe not on top: $(L results | head -1)"
 $D type -k Return
@@ -182,31 +182,30 @@ waitfor '[[ $(cat .dev/t7-pasted.txt 2>/dev/null) == "paste probe" ]]' "Enter di
 waitfor '[[ -z $(nested hyprctl clients -j | jq -r ".[] | select(.class == \"kitty-t7paste\") | .pid") ]]' "paste target did not exit"
 
 # Shortcuts run an action without opening ^l. ^x deletes and leaves the launcher open on the list.
-printf 'delete me' | cliphist store
+printf 'delete me' | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == "delete me" && $(L settled) == true ]]' "delete probe not on top"
 $D type -M ctrl x -m ctrl
 waitfor '[[ $(L results) != *"delete me"* ]]' "^x did not delete: $(L results | head -2 | tr '\n' '|')"
 [[ $(L isOpen) == true ]] || fail "^x closed the launcher"
-[[ $(cliphist list | grep -c 'delete me') == 0 ]] || fail "^x left the entry in cliphist"
+waitfor '[[ $(clips | grep -c "delete me") == 0 ]]' "^x left the entry in the history"
 L close
 
-# ^s pins: a pinned entry stays first under newer copies and outlives cliphist losing it; ^s unpins.
-printf 'pin me' | cliphist store
+# ^s pins: a pinned entry stays first under newer copies and Enter pastes it; ^s unpins.
+printf 'pin me' | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pin probe not on top"
 $D type -M ctrl s -m ctrl
 waitfor '[[ $(L previewRows) == *'"'"'["pinned"'"'"'* ]]' "^s did not pin: $(L previewRows)"
 L close
-printf 'newer copy' | cliphist store
+printf 'newer copy' | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == "pin me" && $(L results | sed -n 2p) == "newer copy" ]]' "pinned entry not first: $(L results | head -2 | tr '\n' '|')"
 L close
-cliphist list | grep -F 'pin me' | cliphist delete
 L open clip
-waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pinned entry lost when cliphist dropped it: $(L results | head -1)"
+waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pinned entry not first on reopen: $(L results | head -1)"
 $D type -k Return
-waitfor '[[ $(paste) == "pin me" ]]' "pasting a pin kept only in the backup gave '$(paste)' (open=$(L isOpen) top=$(L results | head -1) pins=$(find "$MONOLINE_STATE_DIR/pins" -mindepth 1 -printf '%f '))" 8
+waitfor '[[ $(paste) == "pin me" ]]' "pasting a pin gave '$(paste)'" 8
 L open clip
 waitfor '[[ $(L results | head -1) == "pin me" && $(L settled) == true ]]' "pin not on top after reopening"
 $D type -M ctrl s -m ctrl

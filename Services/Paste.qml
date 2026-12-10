@@ -16,8 +16,6 @@ Singleton {
     Quickshell.execDetached(["sh", "-c", `pasteTo=$1 target=$2; shift 2\n${source} | wl-copy || exit 1\nexec "$pasteTo" "$target"`, "sh", root.pasteTo, root.target].concat(args));
   }
   function text(t: string): void { root.run('printf %s "$1"', [t]); }
-  function clip(id: string): void { root.run('cliphist decode "$1"', [id]); }
-  function file(path: string): void { root.run('cat "$1"', [path]); }
   // Copy only: ⇧↵ and the copy actions.
   function copy(t: string): void { Quickshell.execDetached(["wl-copy", "--", t]); }
 }

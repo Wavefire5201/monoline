@@ -18,7 +18,7 @@ mkdir -p "$DEV"
 RT=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 export MONOLINE_CONFIG_DIR=${MONOLINE_CONFIG_DIR:-$DEV/config}
 export MONOLINE_STATE_DIR=${MONOLINE_STATE_DIR:-$DEV/state}
-# Never the live clipboard history: tests print result rows when they fail.
+# The shell imports cliphist's history once: never the live one (tests print result rows when they fail).
 export CLIPHIST_DB_PATH=${CLIPHIST_DB_PATH:-$DEV/clip/db}
 export MONOLINE_CACHE_DIR=${MONOLINE_CACHE_DIR:-$DEV/cache}
 # The shell answers on its `debug` IPC target only with this set.

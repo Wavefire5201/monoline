@@ -30,6 +30,7 @@ Singleton {
   property alias barCenter: adapter.barCenter
   property alias barRight: adapter.barRight
   property alias launchPrefix: adapter.launchPrefix
+  property alias clipboardKeepDays: adapter.clipboardKeepDays
   property alias lockScreen: adapter.lockScreen
   property alias idleLockMinutes: adapter.idleLockMinutes
   property alias idleOffMinutes: adapter.idleOffMinutes
@@ -134,6 +135,8 @@ Singleton {
       // Runs apps as PREFIX entry.desktop[:action], e.g. ["app2unit", "--"] or ["uwsm", "app", "--"];
       // empty runs the entry's Exec directly.
       property var launchPrefix: []
+      // Clipboard history older than this many days goes (scripts/clip-db reads it); 0 keeps it all. Pins stay.
+      property real clipboardKeepDays: 0
       // Opt-in session pieces, for setups without hyprlock/hypridle/a polkit agent. lockScreen makes
       // monoline the locker (power menu, `monoline ipc lock lock`); the idle times are in minutes, 0 off.
       property bool lockScreen: false
