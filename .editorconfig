@@ -7,17 +7,6 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
-
-[*.{sh,bash}]
-indent_size = 2
-# shfmt
+# shfmt; extensionless scripts (scripts/clip-store, bin/monoline) match only this section
 switch_case_indent = true
 space_redirects = true
-
-[{scripts/clip-store,tests/fixtures/backlight-bin/brightnessctl}]
-indent_size = 2
-switch_case_indent = true
-space_redirects = true
-
-[*.{md,yml,yaml,json}]
-indent_size = 2

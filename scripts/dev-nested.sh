@@ -21,6 +21,8 @@ export MONOLINE_STATE_DIR=${MONOLINE_STATE_DIR:-$DEV/state}
 # Never the live clipboard history: tests print result rows when they fail.
 export CLIPHIST_DB_PATH=${CLIPHIST_DB_PATH:-$DEV/clip/db}
 export MONOLINE_CACHE_DIR=${MONOLINE_CACHE_DIR:-$DEV/cache}
+# The shell answers on its `debug` IPC target only with this set.
+export MONOLINE_DEBUG=${MONOLINE_DEBUG:-1}
 mkdir -p "$(dirname "$CLIPHIST_DB_PATH")"
 
 nested_alive() { [[ -f $DEV/nested.pid ]] && kill -0 "$(cat "$DEV/nested.pid")" 2> /dev/null; }
@@ -84,7 +86,7 @@ run() {
   load_env
   stop_qs
   # A live monoline may be running too. noctalia-qs refuses a second instance unless told; upstream allows it.
-  local cmd=("$ROOT/scripts/run.sh")
+  local cmd=("$ROOT/bin/monoline")
   qs --help 2>&1 | grep -q -- --allow-duplicate && cmd+=(--allow-duplicate)
   # Without a private bus the notification server stays off, so the live shell keeps org.freedesktop.Notifications.
   if [[ ${1:-} == --dbus ]]; then
@@ -129,6 +131,9 @@ case ${1:-} in
       "launcher "@(settled|isOpen|query|results|selected|scroll|listY|actionsOpen|previewFits|perf|perfReset|previewRows|previewText|previewImage|actionTitles|actionTitle|actionSelectedIndex|mode|look|openMs)) set -- debug "${@:2}" ;;
       "osd visible") set -- debug osdVisible "${@:3}" ;;
       "osd text") set -- debug osdText "${@:3}" ;;
+      "lock state") set -- debug lockState ;;
+      "polkit fake") set -- debug polkitFake ;;
+      "polkit state") set -- debug polkitState ;;
       "osd barStep" | "notifications "@(toasts|toastsVisible|invokeToast|historyOpen) | "privacy "* | "bar "@(segments|segment|volText|titleText|layout|tray|calendar|calendarShift|sys|perMonitor)) set -- debug "${@:2}" ;;
     esac
     timeout 5 qs ipc --pid "$(pgrep -g "$(cat "$DEV/qs.pgid")" -x 'qs|quickshell')" call "$@"

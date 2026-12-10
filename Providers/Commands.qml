@@ -66,7 +66,7 @@ Scope {
         ? { key: "power:" + key, title: `${title}: enter again to confirm`, sub: cmd, run: () => root.sh(cmd) }
         : { key: "power:" + key, title, sub: cmd, keep: true, run: () => root.armed = key };
       return [
-        { key: "power:lock", title: "lock", sub: lock, run: () => root.sh(`sleep 0.2; ${lock}`) },
+        { key: "power:lock", title: "lock", sub: Settings.lockScreen ? "monoline" : lock, run: () => Session.lock() },
         { key: "power:suspend", title: "suspend", sub: "systemctl suspend", aliases: ["sleep"], run: () => root.sh("systemctl suspend") },
         { key: "power:logout", title: "log out", sub: "leave Hyprland", aliases: ["exit"], run: () => root.sh("hyprctl dispatch 'hl.dsp.exit()'") },
         confirm("reboot", "reboot", "systemctl reboot"),

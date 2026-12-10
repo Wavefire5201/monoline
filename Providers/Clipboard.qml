@@ -9,7 +9,7 @@ import "../Helpers/Fmt.js" as Fmt
 
 // Clipboard history from cliphist (honours CLIPHIST_DB_PATH). Text rows show cliphist's preview
 // (newlines collapsed), images get a thumbnail in <cacheDir>/clip/<id>.png, and a row that is a single
-// safe http(s) URL becomes a link card once LinkPreview has fetched it. Enter copies with wl-copy.
+// safe http(s) URL becomes a link card once LinkPreview has fetched it. Enter pastes (Paste), ⇧↵ only copies.
 // Copies recorded through scripts/clip-store also carry when, from which app, and text counts
 // (<stateDir>/clip-meta.tsv). The selected entry is decoded in full for the preview: its text with line
 // breaks, or the whole image (<cacheDir>/clip/<id>.full.png).
@@ -145,7 +145,7 @@ Scope {
       const ok = card && !card.failed;
       const site = ok ? card.siteName : LinkMeta.hostOf(x.url).replace(/^www\./, "");
       const title = ok && card.title ? card.title : "";
-      const wl = t => () => Quickshell.execDetached(["wl-copy", "--", t]);
+      const wl = t => () => Paste.copy(t);
       return Object.assign({
         id, clipId: x.id, section: "clip", kind: "link", icon: ok ? (card.faviconPath ?? "") : "", glyph: "↗",
         image: ok ? (card.imagePath ?? "") : "",

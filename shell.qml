@@ -16,6 +16,7 @@ import qs.Bar
 import qs.Notifications
 import qs.Osd
 import qs.Launcher
+import qs.Auth
 
 ShellRoot {
   Variants {
@@ -40,6 +41,7 @@ ShellRoot {
     function show(mode: string): void {
       pendingMode = mode;
       openedAt = Date.now();
+      Paste.target = Wm.toplevel?.address ?? "";
       shown = true;
       if (item) item.show(mode); else active = true;
     }
@@ -62,7 +64,7 @@ ShellRoot {
     id: launcherIpc
     target: "launcher"
     function toggle(): void { if (launcherWin.shown) launcherWin.shown = false; else launcherWin.show(""); }
-    // mode: "" (everything), "apps", "clip", "emoji", "calc"
+    // mode: "" (everything), "apps", "clip", "emoji", "help"
     function open(mode: string): void {
       if (launcherWin.shown) launcherWin.item.model.mode = mode; else launcherWin.show(mode);
     }
@@ -88,6 +90,15 @@ ShellRoot {
     // Percent up or down (brightness keys: `step 5`, `step -5`); shows the OSD.
     function step(pct: int): void { Brightness.step(pct); }
     function available(): bool { return Brightness.available; }
+  }
+
+  LazyLoader { id: lockWin; active: Settings.lockScreen; Lock {} }
+  Idle {}
+  LazyLoader { id: polkitWin; active: Settings.polkitAgent; Polkit {} }
+  IpcHandler {
+    target: "lock"
+    function lock(): void { Session.lock(); }
+    function isLocked(): bool { return Session.locked; }
   }
 
   LazyLoader { id: toastsWin; active: Notifs.enabled; Toasts {} }
@@ -132,9 +143,27 @@ ShellRoot {
     function sysToggle(): void { const s = bars.instances[0]?.sys; if (s) { s.pinned = !s.pinned; s.overview.open = s.pinned; } }
   }
 
-  // Introspection for tests and debugging (scripts/dev-nested.sh routes test calls here).
+  // Introspection for tests (scripts/dev-nested.sh routes test calls here). It returns launcher
+  // results, clipboard rows and window titles, so it only answers with MONOLINE_DEBUG=1.
   IpcHandler {
     target: "debug"
+    enabled: Quickshell.env("MONOLINE_DEBUG") === "1"
+    // Opens the polkit dialog on a stand-in request (tests/fixtures/FakeAuthFlow.qml).
+    function polkitFake(): string {
+      const p = polkitWin.item;
+      if (!p) return "polkitAgent is off";
+      const c = Qt.createComponent(Qt.resolvedUrl("tests/fixtures/FakeAuthFlow.qml"));
+      p.fake = c.createObject(p);
+      return p.fake ? "ok" : c.errorString();
+    }
+    function polkitState(): string {
+      const p = polkitWin.item, f = p?.flow;
+      return JSON.stringify({ registered: !!p?.registered, open: !!p?.dialog, tries: f?.tries ?? [], failed: !!f?.failed, done: !!f?.isCompleted, ok: !!f?.isSuccessful, cancelled: !!f?.isCancelled, typed: p?.dialog?.typed.length ?? 0 });
+    }
+    function lockState(): string {
+      const l = lockWin.item;
+      return JSON.stringify({ locked: Session.locked, secure: !!l?.secure, busy: !!l?.busy, failed: !!l?.failed, typed: l?.typed.length ?? 0 });
+    }
     function openMs(): int { return launcherWin.openMs; }
     function settled(): bool { return !!launcherWin.item?.settled; }
     function isOpen(): bool { return launcherWin.shown && !!launcherWin.item?.visible; }

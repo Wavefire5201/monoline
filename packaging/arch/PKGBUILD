@@ -1,0 +1,46 @@
+# Maintainer: Wavefire5201
+# monoline from git: the config goes to /etc/xdg/quickshell/monoline (`qs -c monoline`), the CLI to
+# /usr/bin/monoline. A local build of a checkout: MONOLINE_SRC=/path/to/monoline makepkg
+pkgname=monoline-git
+_name=monoline
+pkgver=r0
+pkgrel=1
+pkgdesc="A small Quickshell shell for Hyprland: bar, launcher, clipboard, notifications, OSD"
+arch=(any)
+url="https://github.com/Wavefire5201/monoline"
+license=(MIT)
+# noctalia-qs provides quickshell too.
+depends=(hyprland quickshell pipewire python jq cliphist wl-clipboard libqalculate curl librsvg imagemagick)
+optdepends=(
+  'libnotify: notifications from launcher actions'
+  'satty: edit clipboard images'
+  'imv: open clipboard images'
+  'tesseract: OCR of clipboard images'
+  'grim: screenshots'
+  'slurp: screenshots of a region'
+  'brightnessctl: brightness keys'
+  'hyprlock: lock from the power menu'
+  'uv: AI usage collectors'
+)
+makedepends=(git)
+provides=("$_name")
+conflicts=("$_name")
+source=("$_name::git+${MONOLINE_SRC:-$url}")
+sha256sums=(SKIP)
+
+pkgver() {
+  cd "$_name"
+  printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+package() {
+  cd "$_name"
+  local dest="$pkgdir/etc/xdg/quickshell/$_name"
+  install -d "$dest"
+  cp -r --no-preserve=ownership shell.qml Auth Bar Helpers Launcher Notifications Osd Providers Services Theme Widgets assets scripts "$dest/"
+  # Development scripts, and run.sh, which starts bin/monoline from a checkout.
+  rm "$dest"/scripts/{dev-nested.sh,lint.sh,measure-ram.sh,screenshots.sh,run.sh}
+  install -Dm755 bin/monoline "$pkgdir/usr/bin/monoline"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

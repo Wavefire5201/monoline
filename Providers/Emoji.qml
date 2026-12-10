@@ -5,7 +5,7 @@ import qs.Services
 import "../Helpers/Fuzzy.js" as Fuzzy
 
 // Emoji picker (assets/emoji.json, from noctalia, MIT). Loaded on first query, so it costs nothing until
-// used. Recently picked come first on an empty query; Enter copies with wl-copy.
+// used. Recently picked come first on an empty query; Enter pastes (Paste), ⇧↵ only copies.
 Scope {
   id: root
   property var list: null  // [{e, name, hay}]
@@ -59,14 +59,14 @@ Scope {
       actions: [
         { id: "emoji:" + x.e + ":paste", title: "paste", key: "↵", run: paste },
         { id: "emoji:" + x.e + ":copy", title: "copy", key: "⇧↵", run: copy },
-        { id: "emoji:" + x.e + ":cp", title: `copy the codepoint (${cp})`, key: "^u", run: () => Quickshell.execDetached(["wl-copy", "--", cp]) },
+        { id: "emoji:" + x.e + ":cp", title: `copy the codepoint (${cp})`, key: "^u", run: () => Paste.copy(cp) },
       ],
     };
   }
 
   function pick(e: string, paste: bool): void {
     if (paste) Paste.text(e);
-    else Quickshell.execDetached(["wl-copy", "--", e]);
+    else Paste.copy(e);
     const u = Object.assign({}, root.usage);
     u[e] = { count: (u[e]?.count ?? 0) + 1, last: Date.now() };
     root.recent = null;

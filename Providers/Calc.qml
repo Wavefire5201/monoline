@@ -4,7 +4,7 @@ import qs.Services
 import "../Helpers/CalcParse.js" as CalcParse
 
 // Inline answers in run mode: maths, units, currency, dates (qalc), world clocks, crypto and stocks.
-// Answers arrive asynchronously; `answered` asks the launcher to refresh. Enter copies the answer.
+// Answers arrive asynchronously; `answered` asks the launcher to refresh. Enter pastes the answer.
 Scope {
   id: root
   signal answered()
@@ -31,7 +31,7 @@ Scope {
   }
 
   function item(r, req): var {
-    const copy = () => { if (!r.failed) Quickshell.execDetached(["wl-copy", "--", String(r.copy)]); };
+    const copy = () => { if (!r.failed) Paste.copy(String(r.copy)); };
     const paste = () => { if (!r.failed) Paste.text(String(r.copy)); };
     const glyph = req.kind === "time" ? "◷" : req.kind === "qalc" ? "=" : "$";
     return {

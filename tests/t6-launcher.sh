@@ -192,8 +192,8 @@ js=$(awk '/^[0-9a-f]+-[0-9a-f]+ /{j=($0 ~ /JSGCHeap/)} j&&/^Private_(Clean|Dirty
 echo "JS heap: $js MB"
 ((js < 20)) || fail "JS GC heap is $js MB after 5 cycles (want < 20): is QV4_GC_TIMELIMIT=0 still set?"
 # qs links jemalloc; with its default per-thread arenas, freed launcher memory stays in idle arenas
-# (175-200 MB here vs ~120 with one). scripts/run.sh sets it; a pragma Env is applied too late.
-tr '\0' '\n' < "/proc/$qpid"/environ | grep -qx 'MALLOC_CONF=narenas:1' || fail "qs not started through scripts/run.sh (no MALLOC_CONF=narenas:1)"
+# (175-200 MB here vs ~120 with one). bin/monoline sets it; a pragma Env is applied too late.
+tr '\0' '\n' < "/proc/$qpid"/environ | grep -qx 'MALLOC_CONF=narenas:1' || fail "qs not started through bin/monoline (no MALLOC_CONF=narenas:1)"
 uss=$(awk '/^Private_(Clean|Dirty):/{u+=$2} END{print int(u/1024)}' "/proc/$qpid"/smaps_rollup)
 ((uss < 135)) || fail "USS $uss MB after 5 launcher cycles (want < 135)"
 echo "PASS t6-launcher"

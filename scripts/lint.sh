@@ -17,11 +17,13 @@ status=0
 section() { printf '\n== %s\n' "$1"; }
 bad() { status=1; }
 
-mapfile -t qml < <(git ls-files '*.qml')
-mapfile -t js < <(git ls-files 'Helpers/*.js')
-mapfile -t mjs < <(git ls-files '*.mjs')
-mapfile -t py < <(git ls-files '*.py')
-mapfile -t sh < <(git ls-files | while read -r f; do [[ -f $f ]] && head -c 32 "$f" | grep -Eq '^#!.*(ba)?sh' && echo "$f"; done)
+# Tracked and new files, not ignored ones.
+files() { git ls-files --cached --others --exclude-standard "$@"; }
+mapfile -t qml < <(files '*.qml')
+mapfile -t js < <(files 'Helpers/*.js')
+mapfile -t mjs < <(files '*.mjs')
+mapfile -t py < <(files '*.py')
+mapfile -t sh < <(files | while read -r f; do [[ -f $f ]] && head -c 32 "$f" | grep -Eq '^#!.*(ba)?sh' && echo "$f"; done)
 
 tool() { if command -v "$1" > /dev/null; then "$@"; else uvx --quiet --from "$1-py" "$@"; fi; }
 
@@ -43,6 +45,7 @@ section "qmllint"
 # Quickshell serves a config's own modules (qs.Bar, qs.Services…) from a virtual tree; build one here.
 vfs=$out/vfs/qs
 for f in "${qml[@]}" "${js[@]}"; do mkdir -p "$vfs/$(dirname "$f")" && cp "$f" "$vfs/$f"; done
+shopt -s nullglob
 for d in "$vfs"/*/; do
   {
     echo "module qs.$(basename "$d")"

@@ -90,16 +90,19 @@ Scope {
           .concat((e.actions ?? []).map((a, i) => ({
             id: `${id}:a${i}`,
             title: a.name.toLowerCase(),
-            run: () => { root.record(e.id); a.execute(); },
+            run: () => root.launch(e, a),
           })))
           .concat(root.usage[e.id] ? [{ id: id + ":reset", title: "forget how often it was opened", keep: true, run: () => root.forget(e.id) }] : []);
       },
     };
   }
 
-  function launch(e): void {
+  // action: one of e.actions, or none for the app itself.
+  function launch(e, action): void {
     root.record(e.id);
-    e.execute();
+    const prefix = Settings.launchPrefix ?? [];
+    if (prefix.length) Quickshell.execDetached(prefix.concat([e.id + ".desktop" + (action ? ":" + action.id : "")]));
+    else (action ?? e).execute();
   }
 
   function record(id: string): void {

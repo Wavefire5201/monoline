@@ -1,0 +1,36 @@
+#!/bin/sh
+# monoline: start the shell or talk to the running one.
+#   monoline [qs options]          start it (Hyprland exec-once)
+#   monoline ipc TARGET FN [ARG]   call an IPC function: monoline ipc brightness step 5
+#   monoline kill                  stop it
+#   monoline clip-store            the clipboard hook: wl-paste --type text --watch monoline clip-store
+# Run from a checkout (bin/ beside shell.qml) it uses that checkout; installed, the `monoline` config
+# (/etc/xdg/quickshell/monoline or ~/.config/quickshell/monoline).
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+qs_() { if [ -f "$root/shell.qml" ]; then exec qs -p "$root" "$@"; else exec qs -c monoline "$@"; fi; }
+
+case "${1:-}" in
+  ipc)
+    shift
+    qs_ ipc call "$@"
+    ;;
+  kill) qs_ kill ;;
+  clip-store)
+    shift
+    if [ -f "$root/shell.qml" ]; then exec "$root/scripts/clip-store" "$@"; fi
+    IFS=:
+    for d in "${XDG_CONFIG_HOME:-$HOME/.config}" ${XDG_CONFIG_DIRS:-/etc/xdg}; do
+      [ -x "$d/quickshell/monoline/scripts/clip-store" ] && exec "$d/quickshell/monoline/scripts/clip-store" "$@"
+    done
+    echo "monoline: no monoline config found" >&2
+    exit 1
+    ;;
+  *)
+    # qs links jemalloc, whose per-thread arenas keep freed pages until that arena allocates again, so
+    # launcher memory piled up in idle arenas: one arena is 78 vs 113 MB idle, ~120 vs 175-200 MB after
+    # the launcher. It has to be in the environment at exec; a `pragma Env` is applied after jemalloc
+    # reads it.
+    export MALLOC_CONF="${MALLOC_CONF:-narenas:1}"
+    qs_ "$@"
+    ;;
+esac

@@ -1,0 +1,23 @@
+#!/bin/sh
+# paste-to ADDRESS: send the paste shortcut to Hyprland window ADDRESS once it has keyboard focus again
+# (the launcher just closed over it), Ctrl+Shift+V in terminals and Ctrl+V elsewhere. If another window
+# has focus instead, or none does within a second, send nothing: the entry stays on the clipboard.
+want=${1#0x}
+[ -n "$want" ] || exit 0
+i=0
+while [ "$i" -lt 20 ]; do
+  w=$(hyprctl activewindow -j 2> /dev/null)
+  a=$(printf '%s' "$w" | jq -r '.address // empty' 2> /dev/null)
+  a=${a#0x}
+  if [ "$a" = "$want" ]; then
+    c=$(printf '%s' "$w" | jq -r '.class // empty' | tr '[:upper:]' '[:lower:]')
+    case "$c" in
+      *kitty* | *alacritty* | foot* | *wezterm* | *ghostty* | *konsole* | xterm* | *terminal* | *console* | *rio*) m="CTRL SHIFT" ;;
+      *) m=CTRL ;;
+    esac
+    exec hyprctl dispatch "hl.dsp.send_shortcut({ mods = \"$m\", key = \"V\" })" > /dev/null
+  fi
+  [ -n "$a" ] && exit 0
+  sleep 0.05
+  i=$((i + 1))
+done

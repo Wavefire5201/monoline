@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Task 7: clipboard mode lists text, image (with thumbnail) and link entries from cliphist, filters,
-# and Enter copies the entry (checked with wl-paste on the nested display). Uses a private cliphist DB
+# and Enter pastes the entry (the copy checked with wl-paste on the nested display). Uses a private cliphist DB
 # and cache dir. The link card needs the network; without it that check is skipped, not failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."

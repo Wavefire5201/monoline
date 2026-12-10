@@ -55,7 +55,7 @@ $D type ':thumbs'
 waitfor '[[ $(L results | head -1) == "thumbs up" ]]' "':thumbs' → $(L results | head -2 | tr '\n' '|')"
 $D type -k Escape
 
-# Calculator: qalc starts on demand, answers inline, copies on Enter, and dies with the launcher.
+# Calculator: qalc starts on demand, answers inline, pastes on Enter, and dies with the launcher.
 [[ $(qalcs) == 0 ]] || fail "qalc running before any calculation"
 open_run
 $D type '5 km to miles'

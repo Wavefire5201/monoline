@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Fake hyprctl for paste-to.test.sh. `activewindow -j` prints the next line of $FAKE_HYPR/active
+# (the last one again once they run out; an empty line means no window). `dispatch` is logged.
+d=${FAKE_HYPR:?}
+case $1 in
+  activewindow)
+    n=$(($(cat "$d/n" 2> /dev/null || echo 0) + 1))
+    echo "$n" > "$d/n"
+    line=$(sed -n "${n}p" "$d/active")
+    [[ -z $line && $n -gt $(wc -l < "$d/active") ]] && line=$(tail -n 1 "$d/active")
+    [[ -n $line ]] && echo "$line" || echo '{}'
+    ;;
+  dispatch) echo "$2" >> "$d/dispatch" ;;
+esac

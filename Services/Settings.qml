@@ -29,6 +29,11 @@ Singleton {
   property alias barLeft: adapter.barLeft
   property alias barCenter: adapter.barCenter
   property alias barRight: adapter.barRight
+  property alias launchPrefix: adapter.launchPrefix
+  property alias lockScreen: adapter.lockScreen
+  property alias idleLockMinutes: adapter.idleLockMinutes
+  property alias idleOffMinutes: adapter.idleOffMinutes
+  property alias polkitAgent: adapter.polkitAgent
 
   // Bar segments by name, in their default places. Any name may go in any of the three lists.
   readonly property var segmentNames: ["workspaces", "media", "title", "tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
@@ -126,6 +131,15 @@ Singleton {
       property var barLeft: ["workspaces", "media"]
       property var barCenter: ["title"]
       property var barRight: ["tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
+      // Runs apps as PREFIX entry.desktop[:action], e.g. ["app2unit", "--"] or ["uwsm", "app", "--"];
+      // empty runs the entry's Exec directly.
+      property var launchPrefix: []
+      // Opt-in session pieces, for setups without hyprlock/hypridle/a polkit agent. lockScreen makes
+      // monoline the locker (power menu, `monoline ipc lock lock`); the idle times are in minutes, 0 off.
+      property bool lockScreen: false
+      property real idleLockMinutes: 0
+      property real idleOffMinutes: 0
+      property bool polkitAgent: false
     }
   }
 }

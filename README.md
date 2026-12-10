@@ -42,6 +42,28 @@ process that uses about 45 MB of RAM when idle.
 - **OSD:** shows volume and mic level whenever the default sink or source changes, whatever changed it,
   and the backlight level after a `brightness step`.
 
+### Lock, idle and polkit (opt-in)
+
+All off by default, for setups that already run hyprlock, hypridle and a polkit agent.
+
+- **`lockScreen`:** monoline's own lock screen (Wayland session lock, PAM `login`), used by
+  `power` › lock and `monoline ipc lock lock`. With it off, lock runs hyprlock or `loginctl lock-session`.
+  Run one locker at a time: if Hyprland refuses the lock because another holds the session,
+  Quickshell drops its Wayland connection and the shell exits.
+- **`idleLockMinutes` / `idleOffMinutes`:** lock, or turn the screens off, after that much idle time.
+  Idle inhibitors (coffee, a playing video) hold both off.
+- **`polkitAgent`:** answers the password prompts of pkexec, systemctl and disk mounts. Polkit takes
+  one agent per session, so it stays idle while polkit-kde or polkit-gnome runs.
+
+If the shell exits while locked, Hyprland keeps the session locked and shows its "locker crashed"
+screen. With `misc = { allow_session_lock_restore = true }` in your Hyprland config, a restarted monoline
+can take the lock back. From another TTY:
+
+    hyprctl --instance 0 dispatch "hl.exec_cmd('monoline')"
+    hyprctl --instance 0 dispatch "hl.exec_cmd('monoline ipc lock lock')"
+
+then switch back and unlock.
+
 ### Launcher
 
 | | |
@@ -62,7 +84,7 @@ process that uses about 45 MB of RAM when idle.
   - images are shown at full size;
   - text keeps its line breaks;
   - details show the source app, when it was copied, and characters, words and lines.
-- **Enter pastes** into the window the launcher was opened over; `⇧↵` only copies.
+- **Enter pastes** into the window the launcher was opened over, once it has focus again; if another window has it by then (the first one closed), the entry is only copied. `⇧↵` only copies.
 - **Every entry has actions,** each with a shortcut that works straight from the list: pin, delete, edit,
   open, save, OCR, markdown link, and focus or close an app's window.
 - **Run mode** also takes commands and menus. A row ending in `›` opens its menu; typing the name with a
@@ -101,20 +123,26 @@ Optional:
 
 Actions whose tool isn't installed don't show up.
 
-1. Clone the repository:
+1. Install it. On Arch, build the package (`/etc/xdg/quickshell/monoline` and a `monoline` command):
+
+   ```sh
+   git clone https://github.com/Wavefire5201/monoline && cd monoline/packaging/arch && makepkg -si
+   ```
+
+   Or run it from a clone; `bin/monoline` then uses that clone:
 
    ```sh
    git clone https://github.com/Wavefire5201/monoline ~/.local/share/monoline
    ```
 
-2. Start it from Hyprland. Use `scripts/run.sh` rather than bare `qs`: it sets the allocator option that
-   keeps memory down (see Memory). The clipboard watchers fill cliphist. `clip-store` also records when
-   each copy was made and from which app.
+2. Start it from Hyprland with `monoline` (`~/.local/share/monoline/bin/monoline` from a clone) rather
+   than bare `qs`: it sets the allocator option that keeps memory down (see Memory). The clipboard
+   watchers fill cliphist. `clip-store` also records when each copy was made and from which app.
 
    ```lua
-   hl.exec_cmd("~/.local/share/monoline/scripts/run.sh")
-   hl.exec_cmd("wl-paste --type text --watch ~/.local/share/monoline/scripts/clip-store")
-   hl.exec_cmd("wl-paste --type image --watch ~/.local/share/monoline/scripts/clip-store")
+   hl.exec_cmd("monoline")
+   hl.exec_cmd("wl-paste --type text --watch monoline clip-store")
+   hl.exec_cmd("wl-paste --type image --watch monoline clip-store")
    ```
 
 3. Bind keys. These are Hyprland global shortcuts, so a keypress starts no process:
@@ -130,7 +158,7 @@ Actions whose tool isn't installed don't show up.
    so it can show the level:
 
    ```lua
-   local monoline = "qs -p ~/.local/share/monoline ipc call "
+   local monoline = "monoline ipc "
    hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(monoline .. "brightness step 5"))
    hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(monoline .. "brightness step -5"))
    hl.bind("SUPER + comma",         hl.dsp.exec_cmd(monoline .. "launcher search settings"))
@@ -144,7 +172,7 @@ There are three ways to change settings. All of them apply at once, with no rest
   `font size`.
 - **In the file** `~/.config/monoline/settings.json` (or `$MONOLINE_CONFIG_DIR`). The file is watched, so
   saving it applies the change.
-- **Over IPC:** `qs -p ~/.local/share/monoline ipc call settings setBarOpacity 0.9` (see IPC below).
+- **Over IPC:** `monoline ipc settings setBarOpacity 0.9` (see IPC below).
 
 | Key | Default | Values |
 |---|---|---|
@@ -160,7 +188,13 @@ There are three ways to change settings. All of them apply at once, with no rest
 | `coffee` | `false` | keep the screen awake |
 | `aiCollector` | `""` | path to an AI usage collector script; empty hides the segment |
 | `aiOrder` | `claude,codex,codex2,antigravity,opencode` | AI usage segment order |
+| `aiCodex2Profile` | `""` | passed to the collector as `--codex2-profile`, for a second Codex account |
 | `aiInterval` | `120` | AI usage refresh, in seconds |
+| `launchPrefix` | `[]` | run apps through a launcher, e.g. `["app2unit", "--"]` or `["uwsm", "app", "--"]` (as `entry.desktop[:action]`); empty runs Exec |
+| `lockScreen` | `false` | monoline's own lock screen (see Lock, idle and polkit) |
+| `idleLockMinutes` | `0` | lock after this much idle time; `0` off |
+| `idleOffMinutes` | `0` | turn the screens off after this much idle time; `0` off |
+| `polkitAgent` | `false` | answer polkit password prompts |
 
 Where monoline keeps its files:
 
@@ -170,7 +204,7 @@ Where monoline keeps its files:
 
 ## IPC
 
-    qs -p ~/.local/share/monoline ipc call <target> <function> [arg]
+    monoline ipc <target> <function> [arg]      # qs ipc call, against the running monoline
 
 | Target | Functions |
 |---|---|
@@ -182,8 +216,9 @@ Where monoline keeps its files:
 | `coffee` | `toggle`, `get` |
 | `bar` | `trayToggle`, `calendarToggle`, `sysToggle` |
 | `wm` | `focus <workspace>` |
+| `lock` | `lock`, `isLocked` |
 
-The `debug` target has more, which the tests use to inspect state; `qs ipc show` lists them all.
+A `debug` target, which the tests use to inspect state, exists only when the shell starts with `MONOLINE_DEBUG=1` (`scripts/dev-nested.sh` sets it): it returns launcher results, clipboard rows and window titles. `qs ipc show` lists the targets.
 
 ## Memory
 
@@ -203,7 +238,7 @@ How it stays small:
   50 MB per window. The flat look needs no shaders.
 - **One allocator arena.** Quickshell links jemalloc, which gives each thread its own arena. An arena
   returns freed memory only when it next allocates, so launcher memory piled up in idle arenas (175–200
-  MB). `scripts/run.sh` sets `MALLOC_CONF=narenas:1` before qs starts; a QML `pragma Env` would come too
+  MB). `bin/monoline` sets `MALLOC_CONF=narenas:1` before qs starts; a QML `pragma Env` would come too
   late.
 - **Non-incremental JS garbage collection** (`QV4_GC_TIMELIMIT=0`). The incremental collector let the
   launcher's JS heap reach 50–110 MB and never gave it back. It now stays at 10–17 MB.
@@ -217,7 +252,7 @@ How it stays small:
     scripts/dev-nested.sh start         # a nested Hyprland on workspace 10, with a headless 2560x1440 output
     scripts/dev-nested.sh run [--dbus]  # monoline inside it; --dbus gives it a private session bus
     tests/run.sh --unit                 # node and script tests (what CI runs)
-    tests/run.sh                        # those, then t1–t13 against the nested session
+    tests/run.sh                        # those, then t1–t18 against the nested session
     scripts/screenshots.sh              # regenerate docs/screenshots from fixed data
 
 The nested tests use their own config, state, cache and cliphist database, and never touch the running
