@@ -68,7 +68,9 @@ mkdir -p "$hypr"
   echo "depends Quickshell"
 } > "$hypr/qmldir"
 # Absolute paths: with relative ones qmllint misses each file's own qmldir and flags every singleton.
-(cd "$vfs" && "$QT/qmllint" -I ../../overlay -I .. -I "$QML_DIR" --json "$PWD/../../qmllint.json" "${qml[@]/#/$PWD/}" > /dev/null 2>&1) || true
+# --bare: QML_DIR is the system path; read twice, a Quickshell built with `export` in its qmldirs
+# loses PostReloadHook.
+(cd "$vfs" && "$QT/qmllint" --bare -I ../../overlay -I .. -I "$QML_DIR" --json "$PWD/../../qmllint.json" "${qml[@]/#/$PWD/}" > /dev/null 2>&1) || true
 jq -r '.files[] | .filename as $f | .warnings[]
   | "\($f | sub(".*/vfs/qs/"; "")):\(.line // 0):\(.column // 0): [\(.id)] \(.message)"' "$out/qmllint.json" > "$out/qmllint.txt"
 if [[ -s $out/qmllint.txt ]]; then
