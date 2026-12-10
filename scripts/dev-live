@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Run the live bar from this checkout instead of the installed package, with hot reload on save.
+#   scripts/dev-live on       link ~/.config/quickshell/monoline here and restart: monoline, its keybinds
+#                             and `monoline ipc` now use the checkout
+#   scripts/dev-live off      remove the link and restart on the installed copy
+#   scripts/dev-live status
+# Quickshell looks in ~/.config/quickshell before /etc/xdg/quickshell, so the link wins while it exists.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+link=${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/monoline
+
+linked() { [[ -L $link && $(readlink -f "$link") == "$repo" ]]; }
+# What monoline kill does, without depending on the installed copy's version of it.
+restart() {
+  qs ipc -c monoline call coffee release > /dev/null 2>&1 || true
+  qs kill -c monoline > /dev/null 2>&1 || true
+  "$@"
+  hyprctl dispatch "hl.dsp.exec_cmd('monoline')" > /dev/null
+}
+
+case "${1:-status}" in
+  on)
+    linked && {
+      echo "dev-live: already on"; exit 0
+    }
+    [[ -e $link || -L $link ]] && {
+      echo "dev-live: $link exists and isn't a link here; move it first" >&2; exit 1
+    }
+    mkdir -p "$(dirname "$link")"
+    restart ln -s "$repo" "$link"
+    echo "dev-live: on, the bar runs $repo (saves reload it)"
+    ;;
+  off)
+    linked || {
+      echo "dev-live: already off"; exit 0
+    }
+    restart unlink "$link"
+    echo "dev-live: off, the bar runs the installed $(pacman -Q monoline-git 2> /dev/null || echo copy)"
+    ;;
+  status) if linked; then echo "on: $repo"; else echo "off: installed copy"; fi ;;
+  *)
+    echo "usage: scripts/dev-live on|off|status" >&2
+    exit 2
+    ;;
+esac

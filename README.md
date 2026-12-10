@@ -269,6 +269,10 @@ How it stays small:
     scripts/screenshots.sh              # regenerate docs/screenshots from fixed data
     scripts/lint.sh [--fix]             # qmllint, biome, ruff, shellcheck, shfmt
     scripts/install [--quick]           # lint and test, then install the last commit as a package and restart
+    scripts/dev-live on|off|status      # run the live bar from this checkout (saves hot-reload it), or not
+
+`dev-live on` links `~/.config/quickshell/monoline` to the checkout, which Quickshell prefers over the
+installed copy, so `monoline`, its keybinds and `monoline ipc` all use the checkout until `dev-live off`.
 
 The nested tests use their own config, state, cache and clipboard history, and never touch the running
 shell. Two exceptions: `t3` and `t5` read the real session bus and default sink, and `t5` nudges the volume
