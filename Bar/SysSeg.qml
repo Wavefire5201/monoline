@@ -12,15 +12,12 @@ Seg {
   required property var barWindow
   readonly property alias overview: pop
   interactive: true
-  property bool pinned: false
-  onClicked: { pinned = !pinned; pop.open = pinned || hovered; }
+  onClicked: barWindow.pin("sys")
 
-  // Open after a short hover; close a moment after the pointer leaves both the segment and the popup.
+  // The bar opens it after a short hover and closes it once the pointer leaves the segment and the popup.
   readonly property bool inside: hovered || pop.hovered
-  onInsideChanged: if (inside) { leave.stop(); if (!pop.open) enter.restart(); } else { enter.stop(); leave.restart(); }
-  Timer { id: enter; interval: 200; onTriggered: pop.open = true }
-  Timer { id: leave; interval: 300; onTriggered: if (!seg.pinned) pop.open = false }
-  SysPopup { id: pop; barWindow: seg.barWindow; anchorItem: seg }
+  onInsideChanged: barWindow.hover("sys", inside)
+  SysPopup { id: pop; barWindow: seg.barWindow; anchorItem: seg; open: seg.barWindow.popup === "sys" }
 
   function on(key: string): bool { return Settings.segmentOption("sys", key); }
   // gpu, temperature and network need the extra sampler; it runs while any of them is shown.

@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import qs.Theme
 import qs.Services
 import qs.Widgets
@@ -9,32 +8,12 @@ import "../Helpers/SysInfo.js" as SysInfo
 
 // System overview above the cpu/mem segment: cpu (1 min sparkline, temp), load, gpu, memory, swap, every
 // local disk and the default network interface. Details are sampled only while it is open.
-PopupWindow {
+BarPopup {
   id: root
-  required property var barWindow
-  required property Item anchorItem
-  property bool open: false
-  readonly property bool hovered: hover.hovered
   readonly property var i: Sys.info
-
-  onOpenChanged: {
-    if (open) {
-      anchor.rect.x = Math.round(anchorItem.mapToItem(null, 0, 0).x);
-      anchor.rect.y = 1;
-      Sys.detail++;
-    } else Sys.detail--;
-  }
-
-  visible: open
-  color: "transparent"
-  implicitWidth: box.implicitWidth
-  implicitHeight: box.implicitHeight
-  anchor.window: barWindow
-  anchor.rect.width: 1 // qmllint disable unqualified
-  anchor.rect.height: 1
-  anchor.edges: Edges.Top | Edges.Left
-  anchor.gravity: Edges.Top | Edges.Right
-  anchor.adjustment: PopupAdjustment.Slide
+  title: root.i ? `system · up ${root.i.uptime}` : "system"
+  padding: Theme.px(14)
+  onOpenChanged: Sys.detail += open ? 1 : -1
 
   // Fill colour by how full: green, yellow over 75%, red over 90%.
   function level(f: real): color { return f > 0.9 ? Theme.red : f > 0.75 ? Theme.yellow : Theme.green; }
@@ -72,36 +51,28 @@ PopupWindow {
     return out;
   }
 
-  HoverHandler { id: hover }
-
-  HBox {
-    id: box
-    title: root.i ? `system · up ${root.i.uptime}` : "system"
-    padding: Theme.px(14)
-
-    Column {
-      spacing: Theme.px(4)
-      Repeater {
-        model: root.rows
-        Row {
-          id: line
-          required property var modelData
-          T {
-            visible: !line.modelData.rule && line.modelData.k !== ""
-            width: Math.round(Theme.size * 0.6 * 6)
-            text: line.modelData.k ?? ""
-            color: Theme.dim
-          }
-          T {
-            visible: !!line.modelData.rule
-            topPadding: Theme.px(6)
-            text: line.modelData.rule ?? ""
-            color: Theme.dim
-          }
-          Repeater {
-            model: line.modelData.s ?? []
-            T { required property var modelData; text: modelData[0]; color: modelData[1] }
-          }
+  Column {
+    spacing: Theme.px(4)
+    Repeater {
+      model: root.rows
+      Row {
+        id: line
+        required property var modelData
+        T {
+          visible: !line.modelData.rule && line.modelData.k !== ""
+          width: Math.round(Theme.size * 0.6 * 6)
+          text: line.modelData.k ?? ""
+          color: Theme.dim
+        }
+        T {
+          visible: !!line.modelData.rule
+          topPadding: Theme.px(6)
+          text: line.modelData.rule ?? ""
+          color: Theme.dim
+        }
+        Repeater {
+          model: line.modelData.s ?? []
+          T { required property var modelData; text: modelData[0]; color: modelData[1] }
         }
       }
     }

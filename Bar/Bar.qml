@@ -31,6 +31,7 @@ PanelWindow {
   readonly property var sys: segs.sys ?? null
   readonly property var ai: segs.ai ?? null
   readonly property var volume: segs.volume ?? null
+  readonly property var privacy: segs.privacy ?? null
   readonly property alias rightGroup: rightSide
   // Which segments show, by name. A binding, so a hidden segment's destroyed item drops out at once.
   readonly property var segments: {
@@ -97,6 +98,39 @@ PanelWindow {
     panel.segs = s;
   }
 
+  // The one popup on this bar ("sys", "ai", "privacy", "calendar", "tray", "history"), so two never
+  // show at once. Hover opens one after a short delay; moving onto another segment while one shows
+  // switches at once. A pinned one (clicked, the calendar, a tray menu, notification history) stays
+  // until it closes, and hover opens nothing over it.
+  property string popup: ""
+  property bool pinned: false
+  property string pending: ""
+  function hover(name: string, inside: bool): void {
+    if (inside) {
+      if (panel.popup === name) { leaveTimer.stop(); return; }
+      if (panel.pinned) return;
+      if (panel.popup !== "") { leaveTimer.stop(); panel.popup = name; return; }
+      panel.pending = name;
+      enterTimer.restart();
+    } else {
+      if (panel.pending === name) { enterTimer.stop(); panel.pending = ""; }
+      if (panel.popup === name && !panel.pinned) leaveTimer.restart();
+    }
+  }
+  // Click: pin this popup, or close it if it is the pinned one.
+  function pin(name: string): void {
+    enterTimer.stop(); leaveTimer.stop(); panel.pending = "";
+    if (panel.popup === name && panel.pinned) panel.closePopup(name);
+    else { panel.popup = name; panel.pinned = true; }
+  }
+  function closePopup(name: string): void { if (panel.popup === name) { panel.popup = ""; panel.pinned = false; } }
+  Timer { id: enterTimer; interval: 250; onTriggered: { panel.popup = panel.pending; panel.pinned = false; panel.pending = ""; } }
+  Timer { id: leaveTimer; interval: 300; onTriggered: if (!panel.pinned) panel.popup = "" }
+  Connections {
+    target: Notifs
+    function onHistoryOpenChanged() { if (Notifs.historyOpen) { panel.popup = "history"; panel.pinned = true; } else panel.closePopup("history"); }
+  }
+
   // released: monoline kill drops the inhibitor before quitting. Quickshell 0.3.2 can segfault deleting a
   // live one at exit, and its crash recovery then starts a second bar.
   property bool released: false
@@ -107,7 +141,7 @@ PanelWindow {
   Component { id: cMedia; MediaSeg {} }
   Component { id: cTitle; Title { monitor: panel.monitor; maxWidth: Math.min(700, Math.max(0, rightSide.x - leftSide.width - 48 - centerSide.othersWidth)) } }
   Component { id: cTray; Tray { barWindow: panel } }
-  Component { id: cPrivacy; PrivacySeg {} }
+  Component { id: cPrivacy; PrivacySeg { barWindow: panel } }
   Component { id: cAi; AiSeg { barWindow: panel } }
   Component { id: cSys; SysSeg { barWindow: panel } }
   Component { id: cNetwork; NetworkSeg {} }

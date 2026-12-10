@@ -29,6 +29,8 @@ process that uses about 45 MB of RAM when idle.
   window on that monitor.
 - The tray folds into dots. Hover or click to open it; a click pins it open.
 - Hovering over CPU / RAM opens a system overview: load, GPU, memory, swap, disks and network.
+- One popup shows at a time. Hover opens one after a moment; sliding onto the next segment switches
+  at once. A clicked popup, the calendar, a tray menu or the notification list stays until closed.
 - The clock opens a calendar.
 
 <p>

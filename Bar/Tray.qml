@@ -84,11 +84,19 @@ Item {
     opacity: drawer.glow
   }
 
+  // A tray menu holds the bar's popup slot while it shows; another popup taking the slot closes it.
   QsMenuAnchor {
     id: menu
+    onOpened: { drawer.barWindow.popup = "tray"; drawer.barWindow.pinned = true; }
+    onClosed: drawer.barWindow.closePopup("tray")
     anchor.window: drawer.barWindow
     anchor.edges: Edges.Top // qmllint disable incompatible-type
     anchor.gravity: Edges.Top // qmllint disable incompatible-type
+  }
+
+  Connections {
+    target: drawer.barWindow
+    function onPopupChanged() { if (drawer.barWindow.popup !== "tray" && menu.visible) menu.close(); }
   }
 
   Repeater {

@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import qs.Theme
 import qs.Services
 import qs.Widgets
@@ -9,25 +8,9 @@ import "../Helpers/AiInfo.js" as AiInfo
 
 // AI plan usage above the ai segment: a line per limit (session, weekly, model) with a meter, when it
 // resets and the pace, from the collector's tooltip text.
-PopupWindow {
+BarPopup {
   id: root
-  required property var barWindow
-  required property Item anchorItem
-  property bool open: false
-  readonly property bool hovered: hover.hovered
-
-  onOpenChanged: if (open) { anchor.rect.x = Math.round(anchorItem.mapToItem(null, 0, 0).x); anchor.rect.y = 1; }
-
-  visible: open
-  color: "transparent"
-  implicitWidth: box.implicitWidth
-  implicitHeight: box.implicitHeight
-  anchor.window: barWindow
-  anchor.rect.width: 1 // qmllint disable unqualified
-  anchor.rect.height: 1
-  anchor.edges: Edges.Top | Edges.Left
-  anchor.gravity: Edges.Top | Edges.Right
-  anchor.adjustment: PopupAdjustment.Slide
+  title: Ai.error ? "ai usage · " + Ai.error : "ai usage"
 
   function level(f: real): color { return f > 0.9 ? Theme.red : f > 0.75 ? Theme.yellow : Theme.green; }
 
@@ -59,24 +42,16 @@ PopupWindow {
     return out;
   }
 
-  HoverHandler { id: hover }
-
-  HBox {
-    id: box
-    title: Ai.error ? "ai usage · " + Ai.error : "ai usage"
-    padding: Theme.px(10)
-
-    Column {
-      spacing: Theme.px(2)
-      Repeater {
-        model: root.rows
-        Row {
-          id: line
-          required property var modelData
-          Repeater {
-            model: line.modelData.s
-            T { required property var modelData; text: modelData[0]; color: modelData[1] }
-          }
+  Column {
+    spacing: Theme.px(2)
+    Repeater {
+      model: root.rows
+      Row {
+        id: line
+        required property var modelData
+        Repeater {
+          model: line.modelData.s
+          T { required property var modelData; text: modelData[0]; color: modelData[1] }
         }
       }
     }

@@ -26,14 +26,15 @@ PopupWindow {
     year = d.getFullYear(); month = d.getMonth();
   }
   function reset(): void { now = new Date(); year = now.getFullYear(); month = now.getMonth(); }
-  function toggle(): void {
-    if (!open) {
-      reset();
-      // Right edge in line with the end of the clock text; the bottom border lies on the bar's hairline.
-      anchor.rect.x = Math.round(anchorItem.mapToItem(null, anchorItem.width, 0).x) - Theme.pad;
-      anchor.rect.y = 1;
-    }
-    open = !open;
+  // Open is the bar's popup slot ("calendar"), so it never shows beside another bar popup.
+  function toggle(): void { barWindow.pin("calendar"); }
+  function close(): void { barWindow.closePopup("calendar"); }
+  onOpenChanged: {
+    if (!open) return;
+    reset();
+    // Right edge in line with the end of the clock text; the bottom border lies on the bar's hairline.
+    anchor.rect.x = Math.round(anchorItem.mapToItem(null, anchorItem.width, 0).x) - Theme.pad;
+    anchor.rect.y = 1;
   }
 
   visible: open
@@ -50,7 +51,7 @@ PopupWindow {
   HyprlandFocusGrab {
     windows: [root, root.barWindow]
     active: root.open
-    onCleared: root.open = false
+    onCleared: root.close()
   }
 
   HBox {
@@ -59,7 +60,7 @@ PopupWindow {
     padding: Theme.px(14)
     focus: true
     Keys.onPressed: e => {
-      if (e.key === Qt.Key_Escape) root.open = false;
+      if (e.key === Qt.Key_Escape) root.close();
       else if (e.key === Qt.Key_Left || e.key === Qt.Key_PageUp) root.shift(-1);
       else if (e.key === Qt.Key_Right || e.key === Qt.Key_PageDown) root.shift(1);
       else if (e.key === Qt.Key_T || e.key === Qt.Key_Home) root.reset();

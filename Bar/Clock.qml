@@ -12,7 +12,7 @@ Seg {
   readonly property alias calendar: cal
   interactive: true
   onClicked: cal.toggle()
-  Calendar { id: cal; barWindow: seg.barWindow; anchorItem: seg }
+  Calendar { id: cal; barWindow: seg.barWindow; anchorItem: seg; open: seg.barWindow.popup === "calendar" }
   SystemClock { id: clock; precision: SystemClock.Minutes }
   readonly property string s: Fmt.clock(clock.date, !Settings.clock24)
   T { text: seg.s.slice(0, 7) }
