@@ -28,9 +28,7 @@ fi
 
 sudo pacman -U --noconfirm "$build"/monoline-git-*.pkg.tar.zst
 
-# Restart on the installed copy. Also stops a shell started from a clone in ~/.local/share/monoline,
-# the setup before the package. A kill of an instance that isn't running does nothing.
+# Restart on the installed copy (the kill does nothing when it isn't running).
 monoline kill 2> /dev/null || true
-qs kill -p "$HOME/.local/share/monoline" 2> /dev/null || true
 hyprctl dispatch "hl.exec_cmd('monoline')" > /dev/null
 echo "installed $(pacman -Q monoline-git) and restarted"
