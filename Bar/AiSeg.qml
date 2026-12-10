@@ -6,7 +6,6 @@ import qs.Widgets
 
 // "cl 36 cx 0 go 86" — labels purple, values yellow at medium and red at high/critical. Click refreshes.
 Seg {
-  lineLeft: true
   interactive: true
   visible: Ai.active
   onClicked: Ai.refresh()

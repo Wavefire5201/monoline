@@ -6,7 +6,7 @@
 #   wl-paste --type image --watch /path/to/monoline/scripts/clip-store
 # One line per copy in $MONOLINE_STATE_DIR/clip-meta.tsv: id, epoch, class, chars, words, lines.
 # Sensitive (password manager) and clear events go to cliphist as they are and leave no line.
-state=${MONOLINE_STATE_DIR:-$HOME/.local/state/monoline}
+state=${MONOLINE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/monoline}
 [ "${CLIPBOARD_STATE:-data}" = data ] || exec cliphist store
 
 tmp=$(mktemp) || exit 1

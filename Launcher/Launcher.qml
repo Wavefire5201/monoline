@@ -28,7 +28,7 @@ PanelWindow {
   // keyboard. Hyprland ignores None → Exclusive on a mapped surface, and takes None → OnDemand → Exclusive
   // only if each lands in its own commit; the click-outside grab is armed last, because Hyprland clears a
   // grab that is live while focus moves.
-  // step: 0 closed, 1 OnDemand committed?, 2 Exclusive committed?, 3 settled
+  // step: 1 OnDemand committed?, 2 Exclusive committed?, 3 settled (and while closed)
   property int step: 3
   property bool settled: step === 3 && shown
   property int kb: WlrKeyboardFocus.Exclusive
@@ -50,7 +50,7 @@ PanelWindow {
   function listY(): int { return Math.round(view.item?.list.contentY ?? 0); }
   function previewFits(): bool { return view.item?.preview?.fits() ?? true; }
 
-  screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+  screen: Wm.focusedScreen
   anchors.top: true
   margins.top: Math.round((screen?.height ?? 1440) * 0.2) // qmllint disable redundant-optional-chaining
   implicitWidth: view.item?.implicitWidth ?? 1

@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.Theme
 import qs.Services
 
@@ -10,7 +9,7 @@ import qs.Services
 // critical ones stay. Under DND only critical toasts show; everything still lands in history.
 PanelWindow {
   id: root
-  screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+  screen: Wm.focusedScreen
   anchors { top: true; right: true }
   margins { top: 10; right: 10 }
   implicitWidth: Theme.px(380)

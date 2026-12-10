@@ -4,7 +4,7 @@ import Quickshell
 import Quickshell.Io
 
 // Screen backlight through brightnessctl. `available` once a backlight answers; step() changes it and
-// fires stepped() with the new level, for the OSD.
+// fires stepped() once the new level is read, for the OSD.
 Singleton {
   id: root
   property bool available: false

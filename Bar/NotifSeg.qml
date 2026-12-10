@@ -5,7 +5,6 @@ import qs.Widgets
 
 // "3 msg" (aqua when unread, dim otherwise, "dnd" in yellow). Click opens history.
 Seg {
-  lineLeft: true
   interactive: true
   visible: Notifs.enabled
   signal openHistory()

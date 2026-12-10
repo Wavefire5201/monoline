@@ -6,7 +6,6 @@ import qs.Services
 // Everforest dark, hairline metrics. Everything visual reads from here.
 Singleton {
   readonly property color bg: "#1e2326"
-  readonly property color bgAlpha: "#f51e2326"
   readonly property color fg: "#d3c6aa"
   readonly property color dim: "#7a8478"
   readonly property color faint: "#4f585e"

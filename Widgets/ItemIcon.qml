@@ -13,8 +13,6 @@ Item {
   implicitWidth: size
   implicitHeight: size
 
-  // Decode at display size and don't keep it after the row goes: theme icons (often 256-512 px) were
-  // decoded full size and cached, ~45 MB after a few searches.
   Rectangle {
     anchors.fill: parent
     visible: root.plate && img.visible && img.status === Image.Ready
@@ -25,6 +23,7 @@ Item {
     anchors { fill: parent; margins: root.plate ? Math.max(1, Math.round(root.size / 8)) : 0 }
     visible: root.icon !== "" && status !== Image.Error
     source: root.icon
+    // Decoded at display size and not kept after the row goes: theme icons are often 256–512 px.
     sourceSize { width: root.size * 2; height: root.size * 2 }
     cache: false
     asynchronous: false  // a reader thread gets its own malloc arena that never shrinks

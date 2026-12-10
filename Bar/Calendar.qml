@@ -7,8 +7,8 @@ import qs.Widgets
 import "../Helpers/Fmt.js" as Fmt
 
 // Month calendar above the clock, flush on the bar's top hairline. ISO weeks down the left, today as a
-// green block (like the active workspace), weekends dim, other months faint. Wheel or ‹ › change month;
-// "today" jumps back. A click elsewhere or Esc closes it.
+// green block (like the active workspace), weekends dim, other months faint. Wheel, ‹ › or ←/→ change month;
+// "today" (t) jumps back. A click elsewhere or Esc closes it.
 PopupWindow {
   id: root
   required property var barWindow
@@ -67,8 +67,14 @@ PopupWindow {
       e.accepted = true;
     }
 
+    // One month per 120 units (a classic notch); hi-res wheels and touchpads send smaller steps.
     WheelHandler {
-      onWheel: e => root.shift(e.angleDelta.y > 0 ? -1 : 1)
+      property real acc: 0
+      onWheel: e => {
+        acc += e.angleDelta.y;
+        const n = acc > 0 ? Math.floor(acc / 120) : Math.ceil(acc / 120);
+        if (n !== 0) { acc -= n * 120; root.shift(-n); }
+      }
     }
 
     Column {
@@ -118,14 +124,7 @@ PopupWindow {
         }
       }
 
-      // Dashed rule.
-      Row {
-        spacing: Theme.px(3)
-        Repeater {
-          model: Math.floor(root.cell * 8 / (Theme.px(4) + Theme.px(3)))
-          Rectangle { width: Theme.px(4); height: 1; color: Theme.line }
-        }
-      }
+      Dashes { span: root.cell * 8 }
 
       Item {
         width: root.cell * 8

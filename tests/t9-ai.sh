@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Task 9: the AI usage segment is opt-in. With no collector set it stays hidden and nothing is spawned;
+# The AI usage segment is opt-in. With no collector set it stays hidden and nothing is spawned;
 # with one set (a fixture that prints fixed JSON) it shows.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t9-config MONOLINE_STATE_DIR=$PWD/.dev/t9-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
 seg() { $D ipc bar segment "$1"; }
 qpid() { pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell'; }
 

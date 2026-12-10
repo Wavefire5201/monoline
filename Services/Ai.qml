@@ -8,7 +8,9 @@ Singleton {
   id: root
 
   property var providers: []
+  // Why the last run failed; logged, so `qs log` shows it.
   property string error: ""
+  onErrorChanged: if (error) console.warn("ai collector:", error)
   readonly property bool active: providers.some(p => p.ok)
 
   readonly property var labels: ({ claude: "cl", codex: "cx", codex2: "cx²", antigravity: "ag", opencode: "go" })

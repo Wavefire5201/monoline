@@ -17,7 +17,6 @@ Singleton {
   function setVolume(v: real): void { if (root.ready) root.sink.audio.volume = Math.max(0, Math.min(1, v)); }
   function step(steps: int): void { root.setVolume(Math.round((root.volume + steps * 0.05) * 20) / 20); }
   function toggleMute(): void { if (root.ready) root.sink.audio.muted = !root.sink.audio.muted; }
-  function toggleMicMute(): void { if (root.source?.audio) root.source.audio.muted = !root.source.audio.muted; }
 
   // Changes made on the bar itself: the bar's meter already shows them, so the OSD stays down.
   property real quietUntil: 0

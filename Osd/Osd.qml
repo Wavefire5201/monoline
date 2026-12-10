@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.Theme
 import qs.Services
 import qs.Widgets
@@ -16,7 +15,6 @@ import "../Helpers/Fmt.js" as Fmt
 PanelWindow {
   id: root
   property string kind: "vol"
-  readonly property bool shown: visible
   readonly property real value: kind === "bri" ? Brightness.level : Audio.volume
   readonly property bool muted: kind === "mic" ? Audio.micMuted : kind === "vol" && Audio.muted
   readonly property string text: kind === "mic"
@@ -25,7 +23,7 @@ PanelWindow {
       : `${kind} ${meter.on}${meter.off} ${Math.round(value * 100)}%`
   readonly property var meter: Fmt.meter(value, 20)
 
-  screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+  screen: Wm.focusedScreen
   anchors.bottom: true
   margins.bottom: 120
   implicitWidth: box.implicitWidth

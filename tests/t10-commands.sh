@@ -1,22 +1,9 @@
 #!/usr/bin/env bash
-# Task 10: launcher commands and submenus: search IPC, settings, font and look lists, power, screenshots.
+# Launcher commands and submenus: search IPC, settings, font and look lists, power, screenshots.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t10-config MONOLINE_STATE_DIR=$PWD/.dev/t10-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2
-  for _ in $(seq 1 40); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
-errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 
 rm -rf "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR"
 $D run

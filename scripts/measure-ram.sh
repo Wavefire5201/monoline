@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # USS / PSS / JS heap of monoline in the nested session: idle, then after each kind of launcher use.
-# Needs `scripts/dev-nested.sh start`. Uses the real clipboard history read-only.
+# Needs `scripts/dev-nested.sh start`. Measures with the clipboard history at CLIPHIST_DB_PATH (read-only);
+# the dev default is empty.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh

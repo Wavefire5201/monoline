@@ -12,7 +12,7 @@ import qs.Widgets
 PanelWindow {
   id: root
   readonly property bool open: Notifs.historyOpen
-  screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+  screen: Wm.focusedScreen
   anchors { bottom: true; right: true }
   margins { bottom: -1; right: Theme.pad }  // -1: overlap the bar's top hairline, as the calendar does
   implicitWidth: Theme.px(420)

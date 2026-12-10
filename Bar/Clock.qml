@@ -10,7 +10,6 @@ Seg {
   id: seg
   required property var barWindow
   readonly property alias calendar: cal
-  lineLeft: true
   interactive: true
   onClicked: cal.toggle()
   Calendar { id: cal; barWindow: seg.barWindow; anchorItem: seg }

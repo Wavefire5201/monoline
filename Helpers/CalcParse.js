@@ -415,7 +415,7 @@ function acceptQalc(input, expr, result) {
   return true;
 }
 
-// What gets copied: plain ASCII minus, no digit grouping, no surrounding quotes
+// What gets copied: plain ASCII minus, no surrounding quotes (qalc never groups digits)
 function copyValue(result) {
   return String(result)
     .replace(/−/g, "-")

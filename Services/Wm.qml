@@ -8,6 +8,8 @@ Singleton {
   id: root
 
   readonly property int focusedId: Hyprland.focusedWorkspace?.id ?? 1
+  // Where popups open: the focused monitor, or the first screen before Hyprland reports one.
+  readonly property ShellScreen focusedScreen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
   // activeToplevel only follows focus events, so right after a (re)start fall back to the client
   // Hyprland lists as most recently focused, while it's on the focused workspace.
   readonly property var toplevel: Hyprland.activeToplevel

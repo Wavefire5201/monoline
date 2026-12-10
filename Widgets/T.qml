@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Theme
 
-// Monospace text in the current switcher font. Plain text: titles, clipboard rows and web page titles
+// Monospace text in the chosen font. Plain text: titles, clipboard rows and web page titles
 // are untrusted, and "<div>" must show as written (and never fetch an <img>).
 Text {
   textFormat: Text.PlainText

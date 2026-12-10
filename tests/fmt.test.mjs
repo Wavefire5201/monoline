@@ -4,7 +4,7 @@ const F = loadQmlJs("../Helpers/Fmt.js");
 eq("spark low/mid/high", F.spark([0, 50, 100]), "▁▅█");
 eq("spark clamps", F.spark([-5, 140]), "▁█");
 eq("spark empty", F.spark([]), "");
-// Eighth-block precision: each 5% volume step changes a 10-cell meter (35/40/45% used to look alike).
+// Eighth-block precision: each 5% volume step changes a 10-cell meter (so 35, 40 and 45% look different).
 eq("meter 62% of 10", F.meter(0.62, 10), { on: "██████▎", off: "░░░" });
 eq("meter 35%", F.meter(0.35, 10), { on: "███▌", off: "░░░░░░" });
 eq("meter 40%", F.meter(0.4, 10), { on: "████", off: "░░░░░░" });
@@ -17,7 +17,14 @@ eq("meter clamps below 0", F.meter(-1, 4), { on: "", off: "░░░░" });
 eq("elide short", F.elide("kitty", 10), "kitty");
 eq("elide long", F.elide("a".repeat(12), 10), "aaaaaaaaa…");
 eq("elide null", F.elide(null, 10), "");
-eq("pct", F.pct(0.416), "42%");
+eq("ago seconds", F.ago(42), "just now");
+eq("ago minutes", F.ago(3 * 60 + 59), "3 min ago");
+eq("ago hours", F.ago(5 * 3600), "5 h ago");
+eq("ago days", F.ago(7 * 86400 + 5), "7 d ago");
+eq("ago future", F.ago(-30), "just now");
+eq("mmss", F.mmss(83.9), "1:23");
+eq("mmss hour", F.mmss(3725), "62:05");
+eq("mmss negative", F.mmss(-4), "0:00");
 eq("clock", F.clock(new Date(2026, 11, 7, 9, 5)), "mon 07 09:05");
 eq("clock 12h morning", F.clock(new Date(2026, 11, 7, 9, 5), true), "mon 07 9:05am");
 eq("clock 12h noon", F.clock(new Date(2026, 11, 7, 12, 30), true), "mon 07 12:30pm");

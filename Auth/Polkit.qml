@@ -1,10 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.Polkit
 import Quickshell.Wayland
 import qs.Theme
+import qs.Services
 import qs.Widgets
 
 // The polkit agent (polkitAgent in settings): answers the password prompts of pkexec, systemctl,
@@ -36,7 +36,7 @@ Scope {
       }
       function cancel(): void { root.flow.cancelAuthenticationRequest(); }
 
-      screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+      screen: Wm.focusedScreen
       anchors.top: true
       margins.top: Math.round((screen?.height ?? 1440) * 0.2) // qmllint disable redundant-optional-chaining
       implicitWidth: box.implicitWidth

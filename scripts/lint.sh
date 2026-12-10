@@ -75,6 +75,10 @@ if [[ -s $out/qmllint.txt ]]; then
   bad
 fi
 
+section "qml js"
+# Modern JS that Qt's engine lacks; qmllint doesn't flag it and it only fails at run time.
+if grep -nE 'Object\.fromEntries\(|\?\?=' "${qml[@]}" "${js[@]}"; then bad; fi
+
 section "biome"
 for f in "${js[@]}"; do hide "$f" > "$out/js/$(basename "$f")"; done
 biome lint --reporter=summary "$out/js" "${mjs[@]}" || bad

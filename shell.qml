@@ -181,7 +181,6 @@ ShellRoot {
     function previewImage(): string { return launcherWin.item?.model.current?.preview?.image ?? ""; }
     function actionTitles(): string { return (launcherWin.item?.model.current?.actions ?? []).map(a => a.title).join("\n"); }
     function actionTitle(): string { const m = launcherWin.item?.model; return m?.actions[m.actionSelected]?.title ?? ""; }
-    function actionSelectedIndex(): int { return launcherWin.item?.model.actionSelected ?? -1; }
     function mode(): string { return launcherWin.item?.model.mode ?? ""; }
     function look(): string { return launcherWin.item?.look ?? ""; }
     function barStep(steps: int): void { Audio.barStep(steps); }
@@ -196,7 +195,7 @@ ShellRoot {
     function screen(): string { return Privacy.screen.join("\n"); }
     function segments(): string { return JSON.stringify(bars.instances[0]?.segments ?? {}); }
     function segment(name: string): bool { return !!bars.instances[0]?.segments[name]; }
-    function volText(): string { return bars.instances[0]?.vol?.label ?? ""; }
+    function volText(): string { return bars.instances[0]?.volume?.label ?? ""; }
     function titleText(): string { return bars.instances[0]?.title?.titleText ?? ""; }
     // Per bar: its screen, workspace ids, active one and title text.
     function perMonitor(): string {

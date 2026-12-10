@@ -38,8 +38,8 @@ hl.monitor({ output = "", mode = "2560x1440", position = "auto", scale = 1 })
 hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true },
             general = { gaps_out = 10, gaps_in = 5, border_size = 2 }, decoration = { rounding = 0 } })
 -- The nested window sits on a hidden workspace and gets no frame callbacks, so tests draw on a headless output.
-hl.monitor({ output = "HL-TEST", mode = "2560x1440@165", position = "3000x0", scale = 1 })
-for i = 1, 5 do hl.workspace_rule({ workspace = tostring(i), monitor = "HL-TEST", persistent = true, default = i == 1 or nil }) end
+hl.monitor({ output = "ML-TEST", mode = "2560x1440@165", position = "3000x0", scale = 1 })
+for i = 1, 5 do hl.workspace_rule({ workspace = tostring(i), monitor = "ML-TEST", persistent = true, default = i == 1 or nil }) end
 EOF
   local before
   before=$(/usr/bin/ls "$RT/hypr")
@@ -64,11 +64,11 @@ EOF
   }
   printf 'WAYLAND_DISPLAY=%s\nHYPRLAND_INSTANCE_SIGNATURE=%s\n' "$wl" "$sig" > "$DEV/nested.env"
   echo "$pid" > "$DEV/nested.pid"
-  HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl output create headless HL-TEST > /dev/null
+  HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl output create headless ML-TEST > /dev/null
   sleep 0.5
-  # Turn off the nested window's own output so every surface (popups follow focus) lands on HL-TEST.
+  # Turn off the nested window's own output so every surface (popups follow focus) lands on ML-TEST.
   local out
-  out=$(HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl monitors -j | jq -r '.[] | select(.name != "HL-TEST") | .name')
+  out=$(HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl monitors -j | jq -r '.[] | select(.name != "ML-TEST") | .name')
   [[ -n $out ]] && HYPRLAND_INSTANCE_SIGNATURE=$sig hyprctl dispatch "function() hl.monitor({ output = \"$out\", disabled = true }) end" > /dev/null
   echo "nested: $wl $sig pid $pid"
 }
@@ -103,8 +103,8 @@ run() {
     echo "monoline did not load:" >&2
     tail -20 "$DEV/qs.log" >&2; exit 1
   }
-  # Popups follow the focused monitor; tests screenshot HL-TEST.
-  hyprctl dispatch 'hl.dsp.focus({ monitor = "HL-TEST" })' > /dev/null 2>&1 || true
+  # Popups follow the focused monitor; tests screenshot ML-TEST.
+  hyprctl dispatch 'hl.dsp.focus({ monitor = "ML-TEST" })' > /dev/null 2>&1 || true
 }
 
 case ${1:-} in
@@ -115,12 +115,13 @@ case ${1:-} in
     ;;
   shot)
     load_env
-    timeout 10 grim -o HL-TEST "${2:?file}"
+    timeout 10 grim -o ML-TEST "${2:?file}"
     ;;
   env)
     cat "$DEV/nested.env"
     echo "MONOLINE_CONFIG_DIR=$MONOLINE_CONFIG_DIR"
     echo "MONOLINE_STATE_DIR=$MONOLINE_STATE_DIR"
+    echo "MONOLINE_CACHE_DIR=$MONOLINE_CACHE_DIR"
     echo "CLIPHIST_DB_PATH=$CLIPHIST_DB_PATH"
     ;;
   ipc)
@@ -128,7 +129,7 @@ case ${1:-} in
     load_env # by pid: a live monoline may be running the same config
     # Test introspection lives on the `debug` target; tests call it by the target it inspects.
     case "$1 ${2:-}" in
-      "launcher "@(settled|isOpen|query|results|selected|scroll|listY|actionsOpen|previewFits|perf|perfReset|previewRows|previewText|previewImage|actionTitles|actionTitle|actionSelectedIndex|mode|look|openMs)) set -- debug "${@:2}" ;;
+      "launcher "@(settled|isOpen|query|results|selected|scroll|listY|actionsOpen|previewFits|perf|perfReset|previewRows|previewText|previewImage|actionTitles|actionTitle|mode|look|openMs)) set -- debug "${@:2}" ;;
       "osd visible") set -- debug osdVisible "${@:3}" ;;
       "osd text") set -- debug osdText "${@:3}" ;;
       "lock state") set -- debug lockState ;;
@@ -158,6 +159,6 @@ case ${1:-} in
     rm -f "$DEV/nested.pid"
     ;;
   *)
-    sed -n '2,10p' "$0"; exit 2
+    sed -n '2,12p' "$0"; exit 2
     ;;
 esac

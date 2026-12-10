@@ -10,8 +10,8 @@ Scope {
   id: root
   property var list: null  // [{e, name, hay}]
   property var usage: ({})  // emoji -> {count, last}
-  readonly property var narrow: Fuzzy.narrow()
-  property var recent: null  // the list by last use, for the empty query  // rescore only the hits of the longest searched prefix
+  readonly property var narrow: Fuzzy.narrow()  // rescore only the hits of the longest searched prefix
+  property var recent: null  // the list by last use, for the empty query
 
   function load(): void {
     if (root.list) return;

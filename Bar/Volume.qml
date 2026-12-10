@@ -6,7 +6,6 @@ import qs.Widgets
 // "vol 45%" — scroll to change, click to mute; no OSD for either (the segment shows it).
 Seg {
   id: vol
-  lineLeft: true
   interactive: true
   visible: Audio.ready
   readonly property string label: Audio.muted ? "vol muted" : `vol ${Math.round(Audio.volume * 100)}%`

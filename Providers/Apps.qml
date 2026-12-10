@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.Services
 import "../Helpers/Fuzzy.js" as Fuzzy
+import "../Helpers/Fmt.js" as Fmt
 
 // Desktop applications. Ranked by fuzzy score, then how often they were opened from the launcher
 // (usage.json in the state dir), then name.
@@ -72,7 +73,7 @@ Scope {
           rows: [
             ["exec", e.execString],
             ["opened", used ? `${used.count}×` : "never"],
-            ["last", used ? root.ago(used.last) : "—"],
+            ["last", used ? Fmt.ago((Date.now() - used.last) / 1000) : "—"],
             ["running", ws ? `yes · ws ${ws}` : "no"],
           ],
         };
@@ -125,14 +126,6 @@ Scope {
     delete u[id];
     root.usage = u;
     file.setText(JSON.stringify(u));
-  }
-
-  function ago(ms: real): string {
-    const m = Math.round((Date.now() - ms) / 60000);
-    if (m < 1) return "just now";
-    if (m < 60) return `${m}m ago`;
-    if (m < 1440) return `${Math.round(m / 60)}h ago`;
-    return `${Math.round(m / 1440)}d ago`;
   }
 
   // Read synchronously on first query so the first frame is already ranked by usage.

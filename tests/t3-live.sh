@@ -1,15 +1,11 @@
 #!/usr/bin/env bash
-# Task 3: live segments hide when empty, privacy tracks a real capture stream, AI usage shows up,
-# and a dev run on the real session bus never starts the notification server.
+# Live segments hide when empty, privacy tracks a real capture stream, and a dev run on the
+# real session bus never starts the notification server. (t9 covers the AI segment.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t3-config MONOLINE_STATE_DIR=$PWD/.dev/t3-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
 seg() { $D ipc bar segments | jq -r ".$1"; }
-errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign' && fail "QML errors in log" || true; }
 
 # Private bus: no Mpris players, no tray items; the notification server runs.
 $D run --dbus
@@ -51,12 +47,6 @@ $D run
 sleep 2
 errors
 [[ $(seg notif) == false ]] || fail "notif server started on the real session bus"
-# The collector reads browser cookies through the keyring, so it needs the real bus.
-for _ in $(seq 1 60); do
-  [[ $(seg ai) == true ]] && break
-  sleep 0.5
-done
-[[ $(seg ai) == true ]] || fail "ai usage never appeared"
 wav=$PWD/.dev/t3.wav
 pw-record -P '{ application.name = "monoline-test" }' "$wav" &
 rec=$!

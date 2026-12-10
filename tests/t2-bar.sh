@@ -1,17 +1,9 @@
 #!/usr/bin/env bash
-# Task 2: bar renders, workspace focus works via Lua dispatch, long titles never overlap the right side.
+# Bar renders, workspace focus works via Lua dispatch, long titles never overlap the right side.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t2-config MONOLINE_STATE_DIR=$PWD/.dev/t2-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
-nested() { (
-  set -a
-  source .dev/nested.env
-  "$@"
-); }
 
 $D run
 sleep 2
@@ -29,7 +21,7 @@ $D shot .dev/t2.png
 # Bottom bar: 32 px of content under a 1 px hairline at y=1407 on the 1440 px test output.
 line=$(magick .dev/t2.png -format '%[hex:p{1300,1407}]' info:)
 [[ ${line,,} == 414b50* ]] || fail "bar hairline at y=1407 is #$line, want #414b50"
-# Every segment's text is centred on the bar (the user saw the right side sit 5 px high).
+# Every segment's text is centred on the bar.
 python3 tests/bar-align.py .dev/t2.png 1408 32 > .dev/t2-align.txt || fail "segments off centre: $(grep BAD .dev/t2-align.txt)"
 
 # Tray drawer: collapsed to dots, opens (and pins) on click, then collapses.
@@ -81,13 +73,6 @@ $D ipc launcher close
 
 # System overview: opens on the cpu/mem segment with disks, load and a network rate, then closes.
 $D ipc bar sysToggle
-waitfor() {
-  for _ in $(seq 1 30); do
-    eval "$1" && return 0
-    sleep 0.1
-  done
-  fail "$2"
-}
 waitfor '[[ $($D ipc bar sys | jq -r ".open and (.info.disks | any(.mount == \"/\")) and (.info.rx != null)") == true ]]' \
   "overview missing disks or net rate: $($D ipc bar sys | jq -c '{open, disks: (.info.disks | length), rx: .info.rx}')"
 [[ $($D ipc bar sys | jq '.info.load | length') == 3 ]] || fail "overview has no load average"
@@ -96,7 +81,7 @@ $D ipc bar sysToggle
 sleep 0.3
 [[ $($D ipc bar sys | jq .open) == false ]] || fail "overview did not close"
 
-# Review Focus 3: a 200-char title must not reach the right-hand segments.
+# A 200-char title must not reach the right-hand segments.
 long=$(printf 'very-long-window-title-%.0s' {1..9})
 nested setsid kitty --class t2long --title "$long" -e sleep 30 > /dev/null 2>&1 &
 for _ in $(seq 1 40); do

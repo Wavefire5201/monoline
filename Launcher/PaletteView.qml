@@ -1,10 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import qs.Theme
 import qs.Widgets
 
-// Look "palette" (A's structure in B's skin): large prompt with a mode chip, sectioned rows with
+// Look "palette": large prompt with a mode chip, sectioned rows with
 // subtitles, image/link rows taller, and a footer naming the selection with "open ↵ │ actions ^l".
 HBox {
   id: root
@@ -12,21 +11,12 @@ HBox {
   required property var launcher
   readonly property alias input: input
   readonly property alias list: list
-  readonly property alias wheel: wheel
+  readonly property alias wheel: list.wheel
 
   implicitWidth: Theme.px(780)
   implicitHeight: Theme.px(470)
   padding: 0
   title: model.actionsOpen ? "actions" : ""
-
-  component Chip: Rectangle {
-    property alias text: label.text
-    implicitWidth: Math.max(22, label.implicitWidth + 10)
-    implicitHeight: Theme.px(20)
-    color: "transparent"
-    border { width: 1; color: Theme.line }
-    T { id: label; anchors.centerIn: parent; color: Theme.fg; font.pixelSize: Theme.small }
-  }
 
   Column {
     anchors.fill: parent
@@ -36,19 +26,13 @@ HBox {
       width: parent.width
       height: Theme.px(56)
       T { id: caret; x: Theme.px(20); anchors.verticalCenter: parent.verticalCenter; text: "❯"; color: Theme.green; font.pixelSize: Theme.size + 5 }
-      TextInput {
+      PromptInput {
         id: input
+        launcherModel: root.model
+        launcher: root.launcher
         anchors { left: caret.right; leftMargin: Theme.px(12); right: chip.left; rightMargin: Theme.px(12); verticalCenter: parent.verticalCenter }
-        text: root.model.query
-        onTextEdited: root.model.query = text
-        color: Theme.fg
-        selectionColor: Theme.sel
-        selectedTextColor: Theme.fg
-        font { family: Theme.font; pixelSize: Theme.size + 5 }
-        renderType: Text.NativeRendering
+        font.pixelSize: Theme.size + 5
         cursorDelegate: Rectangle { width: Theme.px(2); color: Theme.green; visible: input.activeFocus }
-        focus: true
-        Keys.onPressed: e => root.launcher.handleKey(e)
         T {
           visible: input.text === ""
           text: root.model.placeholder
@@ -69,22 +53,13 @@ HBox {
     Item {
       width: parent.width
       height: parent.height - prompt.height - footer.height - 2
-      ListView {
+      ResultList {
         id: list
+        launcherModel: root.model
         x: Theme.px(8)
         y: Theme.px(4)
         width: parent.width - 2 * Theme.px(8)
         height: parent.height - Theme.px(4) - Theme.px(8)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: false  // wheel goes through SmoothWheel
-        // ScriptModel keeps delegates (and their icons) for items that survive a keystroke.
-        model: ScriptModel { values: root.model.actionsOpen ? root.model.actions : root.model.items; objectProp: "id" }
-        // From the model, not currentIndex: ScriptModel resets currentIndex while `selected` stays 0.
-        readonly property int selIndex: root.model.actionsOpen ? root.model.actionSelected : root.model.selected
-        onSelIndexChanged: positionViewAtIndex(selIndex, ListView.Contain)
-        onCountChanged: positionViewAtIndex(selIndex, ListView.Contain)
-        SmoothWheel { id: wheel; view: list; step: Theme.px(28) * 3 }
         delegate: Column {
           id: row
           required property var modelData
@@ -93,7 +68,7 @@ HBox {
           readonly property bool tall: !!modelData.image
           readonly property bool header: !root.model.actionsOpen
               && (index === 0 || root.model.items[index - 1]?.section !== modelData.section)
-          width: list.width - 16
+          width: list.width - Theme.px(16)
 
           T {
             visible: row.header
@@ -107,7 +82,7 @@ HBox {
 
           Item {
             width: parent.width
-            height: row.tall ? 64 : 38
+            height: row.tall ? Theme.px(64) : Theme.px(38)
 
             Rectangle { anchors.fill: parent; color: Theme.sel; visible: row.sel }
             Rectangle { width: Theme.px(2); height: parent.height; color: Theme.green; visible: row.sel }
@@ -143,7 +118,7 @@ HBox {
                 T { id: ttl; text: row.modelData.title; color: Theme.fg; elide: Text.ElideRight; width: Math.min(implicitWidth, parent.width) }
                 T {
                   visible: !row.tall && text !== ""
-                  width: parent.width - ttl.width - 10
+                  width: parent.width - ttl.width - Theme.px(10)
                   text: row.modelData.sub ?? ""
                   color: Theme.dim
                   elide: Text.ElideRight
@@ -188,7 +163,7 @@ HBox {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.px(8)
         ItemIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.model.current?.icon ?? ""; glyph: root.model.current?.glyph ?? ""; plate: root.model.current?.kind === "link" }
-        T { text: root.model.current?.title ?? ""; color: Theme.fg; width: Math.min(implicitWidth, 320); elide: Text.ElideRight }
+        T { text: root.model.current?.title ?? ""; color: Theme.fg; width: Math.min(implicitWidth, Theme.px(320)); elide: Text.ElideRight }
       }
       Row {
         anchors { right: parent.right; rightMargin: Theme.px(16); verticalCenter: parent.verticalCenter }

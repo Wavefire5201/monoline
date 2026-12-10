@@ -87,9 +87,8 @@ Singleton {
   }
 
   function sampleMem(text: string): void {
-    const get = k => Number((text.match(new RegExp(`^${k}:\\s+(\\d+)`, "m")) || [0, 0])[1]);
-    const total = get("MemTotal");
-    if (total > 0) root.mem = 100 * (total - get("MemAvailable")) / total;
+    const m = SysInfo.mem(text);
+    if (m.total > 0) root.mem = 100 * m.used / m.total;
   }
 
   FileView { id: stat; path: "/proc/stat"; onLoaded: root.sampleCpu(text()) }

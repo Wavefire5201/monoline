@@ -8,7 +8,7 @@ import Quickshell.Io
 Singleton {
   id: root
 
-  readonly property var optional: ["satty", "imv", "tesseract", "grim", "slurp", "brightnessctl", "hyprlock", "loginctl", "systemctl"]
+  readonly property var optional: ["satty", "imv", "tesseract", "grim", "slurp", "hyprlock"]
   property var found: []
   property string pictures: Quickshell.env("HOME") + "/Pictures"
   property string downloads: Quickshell.env("HOME") + "/Downloads"

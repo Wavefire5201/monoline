@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Task 1: shell loads cleanly; settings persist; fonts are picked by family from what's installed, with
+# Shell loads cleanly; settings persist; fonts are picked by family from what's installed, with
 # Iosevka bundled; existing settings survive startup.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t1-config MONOLINE_STATE_DIR=$PWD/.dev/t1-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
 cfg() { jq -r ".$1" "$MONOLINE_CONFIG_DIR/settings.json"; }
 waitfam() {
   local want=$1

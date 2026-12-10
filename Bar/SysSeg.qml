@@ -9,7 +9,6 @@ Seg {
   id: seg
   required property var barWindow
   readonly property alias overview: pop
-  lineLeft: true
   interactive: true
   property bool pinned: false
   onClicked: { pinned = !pinned; pop.open = pinned || hovered; }

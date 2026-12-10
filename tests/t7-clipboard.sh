@@ -1,25 +1,12 @@
 #!/usr/bin/env bash
-# Task 7: clipboard mode lists text, image (with thumbnail) and link entries from cliphist, filters,
+# Clipboard mode lists text, image (with thumbnail) and link entries from cliphist, filters,
 # and Enter pastes the entry (the copy checked with wl-paste on the nested display). Uses a private cliphist DB
 # and cache dir. The link card needs the network; without it that check is skipped, not failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t7-config MONOLINE_STATE_DIR=$PWD/.dev/t7-state MONOLINE_CACHE_DIR=$PWD/.dev/t7-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t7-clip/db
-fail() {
-  echo "FAIL: $*"; exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2 n=${3:-40}
-  for _ in $(seq 1 "$n"); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
-errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 
 rm -rf .dev/t7-clip "$MONOLINE_CACHE_DIR" "$MONOLINE_STATE_DIR"
 mkdir -p .dev/t7-clip
@@ -142,11 +129,6 @@ $D type -M ctrl h -m ctrl
 L close
 
 # Super+V toggles: the second press closes; a press in another mode switches to the clipboard.
-nested() { (
-  set -a
-  source .dev/nested.env
-  "$@"
-); }
 global() { nested hyprctl dispatch "hl.dsp.global(\"monoline:$1\")" > /dev/null; }
 global clipboard
 waitfor '[[ $(L isOpen) == true && $(L mode) == clip ]]' "Super+V did not open the clipboard"

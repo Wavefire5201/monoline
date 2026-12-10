@@ -54,7 +54,7 @@ Scope {
     ["help:glyphs", "", "pinned clipboard entry", "pinned", "Shown on the right of the row."],
     ["help:bar", "", "workspaces", "", "Click to switch."],
     ["help:bar", "", "tray (dots)", "", "Hover or click to open; click again to unpin."],
-    ["help:bar", "", "● mic: an app is recording", "", "Hover for which."],
+    ["help:bar", "", "● mic / cam / scr: an app records or captures", "", "Hover for which."],
     ["help:bar", "", "AI usage: cl claude · cx codex · cx² codex 2 · ag antigravity · go opencode", "", "Percent of the current limit; yellow medium, red high. Click to refresh."],
     ["help:bar", "", "cpu / mem: system overview", "", "Hover for load, gpu, memory, swap, every disk and the network; click pins it."],
     ["help:bar", "", "volume", "", "Scroll to change, click to mute."],

@@ -1,25 +1,12 @@
 #!/usr/bin/env bash
-# Task 8: emoji mode and ":name" in run mode, the calculator (qalc only alive while the launcher is open,
-# Review Focus 4), and shell commands (font, look, coffee, dnd). Media commands are listed but never run:
+# Emoji mode and ":name" in run mode, the calculator (qalc only alive while the launcher is open),
+# and shell commands (font, look, coffee, dnd). Media commands are listed but never run:
 # they would control the user's real players.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t8-config MONOLINE_STATE_DIR=$PWD/.dev/t8-state MONOLINE_CACHE_DIR=$PWD/.dev/t8-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t8-clip/db
-fail() {
-  echo "FAIL: $*"; exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2 n=${3:-40}
-  for _ in $(seq 1 "$n"); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
-errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 paste() { (
   source .dev/nested.env
   WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2> /dev/null
@@ -82,7 +69,7 @@ $D type 'firefox'
 sleep 0.8
 [[ $(qalcs) == 0 ]] || fail "'firefox' started qalc"
 $D type -k Escape
-# Opened and closed quickly while qalc starts (Review Focus 4).
+# Opened and closed quickly while qalc starts.
 for _ in $(seq 1 10); do
   L toggle
   $D type '2+2'

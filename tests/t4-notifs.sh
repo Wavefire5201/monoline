@@ -1,23 +1,11 @@
 #!/usr/bin/env bash
-# Task 4: toasts, actions, timeouts, critical, DND, history cap and clear — on a private session bus.
+# Toasts, actions, timeouts, critical, DND, history cap and clear — on a private session bus.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t4-config MONOLINE_STATE_DIR=$PWD/.dev/t4-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
 n() { $D ipc notifications "$@"; }
 toasts() { n toasts; }
-waitfor() {
-  local cond=$1 msg=$2
-  for _ in $(seq 1 40); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
-errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 
 $D run --dbus
 sleep 1

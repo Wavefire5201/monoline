@@ -62,7 +62,7 @@ HBox {
     }
 
     Column {
-      width: parent.width - (img.visible ? img.width + 10 : 0)
+      width: parent.width - (img.visible ? img.width + Theme.px(10) : 0)
       spacing: Theme.px(6)
 
       Text {

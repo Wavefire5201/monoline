@@ -18,19 +18,19 @@ Scope {
   property string armed: ""
 
   readonly property var menuNames: ["font size", "bar opacity", "settings", "font", "look", "bar", "power", "screenshot"]
-  function sub(name: string, title: string, sub: string): var {
-    return { key: "menu:" + name, title: title + " ›", sub, keep: true, run: () => root.openMenu(name + " ") };
+  function sub(name: string, sub: string): var {
+    return { key: "menu:" + name, title: name + " ›", sub, keep: true, run: () => root.openMenu(name + " ") };
   }
   function sh(cmd: string): void { Quickshell.execDetached(["sh", "-c", cmd]); }
 
   function menu(name: string): var {
     switch (name) {
     case "settings": return [
-      root.sub("font", "font", Settings.font),
-      root.sub("font size", "font size", `${Settings.fontSize} px`),
-      root.sub("look", "look", Settings.launcherLook),
-      root.sub("bar", "bar", "segments: show, hide, move"),
-      root.sub("bar opacity", "bar opacity", `${Math.round(Settings.barOpacity * 100)}%`),
+      root.sub("font", Settings.font),
+      root.sub("font size", `${Settings.fontSize} px`),
+      root.sub("look", Settings.launcherLook),
+      root.sub("bar", "segments: show, hide, move"),
+      root.sub("bar opacity", `${Math.round(Settings.barOpacity * 100)}%`),
       { key: "clock", title: `clock: ${Settings.clock24 ? "24-hour" : "12-hour"}`, sub: `switch to ${Settings.clock24 ? "12" : "24"}-hour`,
         keep: true, run: () => Settings.clock24 = !Settings.clock24 },
       { key: "coffee", title: `coffee: ${Settings.coffee ? "on" : "off"}`, sub: "keep the screen awake", aliases: ["caffeine", "idle inhibit"],
@@ -92,13 +92,13 @@ Scope {
 
   function commands(): var {
     const c = [
-      root.sub("settings", "settings", "font, look, bar, clock…"),
-      root.sub("font", "font", Settings.font),
-      root.sub("look", "look", Settings.launcherLook),
-      root.sub("bar", "bar", "segments"),
-      root.sub("power", "power", "lock, suspend, log out, reboot, shut down"),
+      root.sub("settings", "font, look, bar, clock…"),
+      root.sub("font", Settings.font),
+      root.sub("look", Settings.launcherLook),
+      root.sub("bar", "segments"),
+      root.sub("power", "lock, suspend, log out, reboot, shut down"),
     ];
-    if (Tools.has("grim")) c.push(root.sub("screenshot", "screenshot", "region or screen"));
+    if (Tools.has("grim")) c.push(root.sub("screenshot", "region or screen"));
     c.push({ key: "coffee", title: `coffee: turn ${Settings.coffee ? "off" : "on"}`, sub: "keep the screen awake", aliases: ["caffeine", "idle inhibit"],
              run: () => Settings.coffee = !Settings.coffee });
     const p = Media.player;

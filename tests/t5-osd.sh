@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Task 5: no OSD at startup; a default-sink volume change shows it and it hides after ~1.2 s.
+# No OSD at startup; a default-sink volume change shows it and it hides after ~1.2 s.
 # Touches the real default sink by 1% and restores the exact value. Mute is never toggled (live calls).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t5-config MONOLINE_STATE_DIR=$PWD/.dev/t5-state
-fail() {
-  echo "FAIL: $*"; exit 1
-}
 osd() { $D ipc osd visible; }
 # Hex colours within 6 per channel (compositor fades and blending round).
 near() {
@@ -57,14 +54,14 @@ sleep 1.6
 $D ipc osd flash mic
 [[ $(osd) == true && $($D ipc osd text) == mic* ]] || fail "osd flash mic"
 
-# All four borders are drawn: a fractional box width used to cut the right one off ("vol muted").
+# All four borders are drawn: a fractional box width would cut the right one off ("vol muted").
 for kind in mic vol; do
   $D ipc osd flash $kind
   sleep 0.5 # past any compositor fade-in
   read -r x y w h < <(
     source .dev/nested.env
     export HYPRLAND_INSTANCE_SIGNATURE
-    hyprctl layers -j | jq -r '.["HL-TEST"].levels[][] | select(.namespace == "monoline-osd") | "\(.x - 3000) \(.y) \(.w) \(.h)"' | head -1
+    hyprctl layers -j | jq -r '.["ML-TEST"].levels[][] | select(.namespace == "monoline-osd") | "\(.x - 3000) \(.y) \(.w) \(.h)"' | head -1
   )
   $D shot .dev/t5-border.png
   # Hyprland's layer geometry can lag a resize by a few px (the box is centred in the old size), so look

@@ -1,29 +1,16 @@
 #!/usr/bin/env bash
-# Task 6: launcher opens, filters as you type, Enter launches and records usage, Esc closes,
+# Launcher opens, filters as you type, Enter launches and records usage, Esc closes,
 # both looks render, and RAM after 5 open/close cycles.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t6-config MONOLINE_STATE_DIR=$PWD/.dev/t6-state
-fail() {
-  echo "FAIL: $* (lines ${BASH_LINENO[*]})"; exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2
-  for _ in $(seq 1 40); do
-    eval "$cond" && return 0
-    sleep 0.1
-  done
-  fail "$msg"
-}
-# x y of a layer surface on HL-TEST, in output-local coordinates.
+# x y of a layer surface on ML-TEST, in output-local coordinates.
 nested_layer() { (
   source .dev/nested.env
   export HYPRLAND_INSTANCE_SIGNATURE
-  hyprctl layers -j | jq -r --arg ns "$1" '.["HL-TEST"].levels[][] | select(.namespace == $ns) | "\(.x - 3000) \(.y)"' | head -1
+  hyprctl layers -j | jq -r --arg ns "$1" '.["ML-TEST"].levels[][] | select(.namespace == $ns) | "\(.x - 3000) \(.y)"' | head -1
 ); }
-errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 
 # A desktop entry whose Exec leaves a marker file.
 data=$PWD/.dev/t6-data
@@ -114,8 +101,7 @@ y1=$(L listY)
 $D type -k Escape
 waitfor '[[ $(L isOpen) == false ]]' "Esc did not close"
 
-# Typing stays fast: each keystroke's search (all providers, with the real clipboard history) took ~100 ms
-# before haystacks were prepared once and searches narrowed; now ~5 ms. Budget generously for load.
+# Typing stays fast: each keystroke's search (all providers) takes about 5 ms. Budget generously for load.
 L toggle
 waitfor '[[ $(L isOpen) == true ]]' "launcher did not reopen"
 sleep 0.8

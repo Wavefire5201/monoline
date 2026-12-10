@@ -101,7 +101,6 @@ Scope {
     const [cmd, arg] = root.src(x);
     Quickshell.execDetached(["sh", "-c", `${cmd} ${tail}`, "sh", arg].concat(extra ?? []));
   }
-  function notify(title: string, body: string): void { Quickshell.execDetached(["notify-send", "-a", "monoline", title, body]); }
   function tilde(path: string): string { const h = Quickshell.env("HOME"); return path.startsWith(h + "/") ? "~" + path.slice(h.length) : path; }
   function stamp(): string { return new Date().toISOString().slice(0, 19).replace(/[-:]/g, "").replace("T", "-"); }
 
@@ -225,11 +224,13 @@ Scope {
   property var pins: []  // [{key, file, at}], first pinned first
   function loadPins(): void { try { root.pins = JSON.parse(pinIndex.text() || "[]"); } catch (e) { root.pins = []; } }
   function savePins(): void { pinIndex.setText(JSON.stringify(root.pins)); }
+  function unpin(x): void {
+    Quickshell.execDetached(["rm", "-f", `${root.pinDir}/${x.pinned.file}`]);
+    root.pins = root.pins.filter(p => p.key !== x.raw);
+  }
   function togglePin(x): void {
-    if (x.pinned) {
-      Quickshell.execDetached(["rm", "-f", `${root.pinDir}/${x.pinned.file}`]);
-      root.pins = root.pins.filter(p => p.key !== x.raw);
-    } else {
+    if (x.pinned) root.unpin(x);
+    else {
       const file = `${Date.now()}.bin`;
       root.sh(x, '> "$2.tmp" && mv "$2.tmp" "$2"', [`${root.pinDir}/${file}`]);
       root.pins = [{ key: x.raw, file, at: Math.floor(Date.now() / 1000) }].concat(root.pins);
@@ -248,14 +249,19 @@ Scope {
   // Deleted lately: a list read started before the delete must not bring the entry back.
   property var gone: ({})
 
+  // cliphist lists an image as "[[ binary data 12 KiB png 640x480 ]]".
+  function parseImage(raw: string): var {
+    const m = raw.match(/^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/);
+    return m ? { size: m[1], fmt: m[2], w: +m[3], h: +m[4] } : null;
+  }
+
   function removeFrom(app: string): void {
     for (const x of root.entries.filter(e => !e.file && root.meta[e.id]?.app === app)) root.remove(x);
   }
 
   function remove(x): void {
     if (x.pinned) {
-      Quickshell.execDetached(["rm", "-f", `${root.pinDir}/${x.pinned.file}`]);
-      root.pins = root.pins.filter(p => p.key !== x.raw);
+      root.unpin(x);
       root.savePins();
     }
     if (x.file) { root.entries = root.entries.filter(e => e.id !== x.id); root.removed(); root.changed(); return; }
@@ -288,18 +294,17 @@ Scope {
           if (tab < 0) continue;
           const id = line.slice(0, tab), raw = line.slice(tab + 1);
           if (Date.now() - (root.gone[line] ?? 0) < 5000) continue;
-          const m = raw.match(/^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/);
-          const url = m ? null : LinkMeta.singleUrl(raw);
-          out.push({ id, raw, text: raw, image: m ? { size: m[1], fmt: m[2], w: +m[3], h: +m[4] } : null, url });
+          const image = root.parseImage(raw);
+          out.push({ id, raw, text: raw, image, url: image ? null : LinkMeta.singleUrl(raw) });
         }
         // Pins first, in pin order; a pin cliphist no longer has comes from its backup file.
         const first = [];
         for (const p of root.pins) {
           let x = out.find(e => e.raw === p.key && !e.pinned);
           if (!x) {
-            const m = p.key.match(/^\[\[ binary data (.+?) (\w+) (\d+)x(\d+) \]\]$/);
+            const image = root.parseImage(p.key);
             x = { id: `pin-${p.file.replace(/\W/g, "")}`, raw: p.key, text: p.key, file: `${root.pinDir}/${p.file}`,
-                  image: m ? { size: m[1], fmt: m[2], w: +m[3], h: +m[4] } : null, url: m ? null : LinkMeta.singleUrl(p.key) };
+                  image, url: image ? null : LinkMeta.singleUrl(p.key) };
             if (x.image) root.thumbs[x.id] = "file://" + x.file;
           }
           x.pinned = p;

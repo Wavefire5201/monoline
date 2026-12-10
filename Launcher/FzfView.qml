@@ -1,10 +1,9 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import qs.Theme
 import qs.Widgets
 
-// Look "fzf" (B original): "❯ query  3/214" + result list on the left, preview pane on the right,
+// Look "fzf": "❯ query  3/214" + result list on the left, preview pane on the right,
 // key hints at the bottom, inside a green hairline box titled with the mode.
 HBox {
   id: root
@@ -12,7 +11,7 @@ HBox {
   required property var launcher
   readonly property alias input: input
   readonly property alias list: list
-  readonly property alias wheel: wheel
+  readonly property alias wheel: list.wheel
   readonly property alias preview: previewPane
 
   implicitWidth: Theme.px(920)
@@ -34,19 +33,13 @@ HBox {
         width: parent.width
         height: Theme.px(42)
         T { id: caret; x: Theme.px(14); anchors.verticalCenter: parent.verticalCenter; text: "❯"; color: Theme.green; font.pixelSize: Theme.size + 2 }
-        TextInput {
+        PromptInput {
           id: input
+          launcherModel: root.model
+          launcher: root.launcher
           anchors { left: caret.right; leftMargin: Theme.px(8); right: count.left; rightMargin: Theme.px(8); verticalCenter: parent.verticalCenter }
-          text: root.model.query
-          onTextEdited: root.model.query = text
-          color: Theme.fg
-          selectionColor: Theme.sel
-          selectedTextColor: Theme.fg
-          font { family: Theme.font; pixelSize: Theme.size + 2 }
-          renderType: Text.NativeRendering
+          font.pixelSize: Theme.size + 2
           cursorDelegate: Rectangle { width: Theme.px(8); color: Theme.fg; visible: input.activeFocus }
-          focus: true
-          Keys.onPressed: e => root.launcher.handleKey(e)
         }
         T {
           id: count
@@ -63,21 +56,12 @@ HBox {
       Item {
         width: parent.width
         height: parent.height - prompt.height - footer.height - 2
-        ListView {
+        ResultList {
           id: list
+          launcherModel: root.model
           y: Theme.px(6)
           width: parent.width
           height: parent.height - 2 * Theme.px(6)
-          clip: true
-          boundsBehavior: Flickable.StopAtBounds
-          interactive: false  // wheel goes through SmoothWheel
-          // ScriptModel keeps delegates (and their icons) for items that survive a keystroke.
-          model: ScriptModel { values: root.model.actionsOpen ? root.model.actions : root.model.items; objectProp: "id" }
-          // From the model, not currentIndex: ScriptModel resets currentIndex while `selected` stays 0.
-          readonly property int selIndex: root.model.actionsOpen ? root.model.actionSelected : root.model.selected
-          onSelIndexChanged: positionViewAtIndex(selIndex, ListView.Contain)
-          onCountChanged: positionViewAtIndex(selIndex, ListView.Contain)
-          SmoothWheel { id: wheel; view: list; step: Theme.px(28) * 3 }
           delegate: Item {
             id: row
             required property var modelData

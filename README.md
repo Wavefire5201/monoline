@@ -170,7 +170,7 @@ There are three ways to change settings. All of them apply at once, with no rest
 
 - **From the launcher:** type `settings` in run mode, or go straight to `font`, `look`, `bar` or
   `font size`.
-- **In the file** `~/.config/monoline/settings.json` (or `$MONOLINE_CONFIG_DIR`). The file is watched, so
+- **In the file** `~/.config/monoline/settings.json` (`$XDG_CONFIG_HOME`, or `$MONOLINE_CONFIG_DIR`). The file is watched, so
   saving it applies the change.
 - **Over IPC:** `monoline ipc settings setBarOpacity 0.9` (see IPC below).
 
@@ -199,8 +199,16 @@ There are three ways to change settings. All of them apply at once, with no rest
 Where monoline keeps its files:
 
 - **State** (launcher ranking, emoji use, clipboard pins): `~/.local/state/monoline`
-  (`$MONOLINE_STATE_DIR`).
-- **Caches** (icons, thumbnails, link cards): `~/.cache/monoline` (`$MONOLINE_CACHE_DIR`).
+  (`$XDG_STATE_HOME`, or `$MONOLINE_STATE_DIR`).
+- **Caches** (icons, thumbnails, link cards): `~/.cache/monoline` (`$XDG_CACHE_HOME`, or
+  `$MONOLINE_CACHE_DIR`).
+
+What goes online:
+
+- **Link cards:** the clipboard preview fetches a copied link's page, through `scripts/link-fetch.py`,
+  which refuses private and local addresses. Links that look one-time or secret are never fetched.
+- **Prices:** `btc` or `$aapl` in run mode ask CoinGecko or Yahoo Finance, cached for a minute.
+- **The AI segment** runs the collector you set, if any.
 
 ## IPC
 
@@ -241,7 +249,7 @@ How it stays small:
   MB). `bin/monoline` sets `MALLOC_CONF=narenas:1` before qs starts; a QML `pragma Env` would come too
   late.
 - **Non-incremental JS garbage collection** (`QV4_GC_TIMELIMIT=0`). The incremental collector let the
-  launcher's JS heap reach 50–110 MB and never gave it back. It now stays at 10–17 MB.
+  launcher's JS heap reach 50–110 MB and never gave it back; this one keeps it at 10–17 MB.
 - **The launcher stays mapped after its first open,** so later opens take 2–13 ms to the first frame.
   Closed, it draws nothing and takes no input.
 - **What can't be avoided:** about 10 MB of Qt image plugins load on the first launcher open. Any editable

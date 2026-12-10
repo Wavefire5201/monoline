@@ -1,30 +1,12 @@
 #!/usr/bin/env bash
-# Task 15: Enter pastes only into the window the launcher opened over. If that window closed while the
+# Enter pastes only into the window the launcher opened over. If that window closed while the
 # launcher was up, focus falls to another one; the entry is then copied but not pasted there.
 # scripts/paste-to's rules are unit-tested in paste-to.test.sh; this checks the wiring.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t15-config MONOLINE_STATE_DIR=$PWD/.dev/t15-state MONOLINE_CACHE_DIR=$PWD/.dev/t15-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t15-clip/db
-fail() {
-  echo "FAIL: $*"
-  exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2 n=${3:-40}
-  for _ in $(seq 1 "$n"); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
-nested() { (
-  set -a
-  source .dev/nested.env
-  "$@"
-); }
 paste() { (
   source .dev/nested.env
   WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2> /dev/null

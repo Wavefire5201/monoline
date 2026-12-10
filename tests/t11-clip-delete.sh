@@ -1,23 +1,11 @@
 #!/usr/bin/env bash
-# Task 11: the clipboard list is current the moment it opens: a deleted entry (^x) leaves at once with the
+# The clipboard list is current the moment it opens: a deleted entry (^x) leaves at once with the
 # selection kept in place, and an entry just copied is first on the next open.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t11-config MONOLINE_STATE_DIR=$PWD/.dev/t11-state MONOLINE_CACHE_DIR=$PWD/.dev/t11-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t11-clip/db
-fail() {
-  echo "FAIL: $*"; exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2
-  for _ in $(seq 1 40); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
 
 rm -rf .dev/t11-clip "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR" "$MONOLINE_CACHE_DIR"
 mkdir -p .dev/t11-clip
@@ -40,11 +28,6 @@ sleep 1
 L close
 
 # Copy an older entry (⇧↵ closes), with the real wl-paste hook storing it like a live session does.
-nested() { (
-  set -a
-  source .dev/nested.env
-  "$@"
-); }
 nested wl-copy --clear
 nested setsid wl-paste --type text --watch scripts/clip-store > /dev/null 2>&1 &
 watcher=$!

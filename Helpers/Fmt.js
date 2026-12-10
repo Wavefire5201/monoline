@@ -24,10 +24,6 @@ function elide(s, n) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
 
-function pct(frac) {
-  return Math.round(frac * 100) + "%";
-}
-
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 function pad2(n) {
   return String(n).padStart(2, "0");
@@ -95,7 +91,7 @@ function monthGrid(y, m) {
 function when(epoch, nowMs) {
   const d = new Date(epoch * 1000),
     now = new Date(nowMs);
-  const hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  const hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
   const day0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day0(now) - day0(d)) / 86400000);
   const label =
@@ -104,14 +100,19 @@ function when(epoch, nowMs) {
       : days === 1
         ? "yesterday"
         : `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
-  const s = Math.max(0, Math.round(nowMs / 1000 - epoch));
-  const ago =
-    s < 60
-      ? "just now"
-      : s < 3600
-        ? `${Math.floor(s / 60)} min ago`
-        : s < 86400
-          ? `${Math.floor(s / 3600)} h ago`
-          : `${Math.floor(s / 86400)} d ago`;
-  return `${label} ${hm} · ${ago}`;
+  return `${label} ${hm} · ${ago(Math.round(nowMs / 1000 - epoch))}`;
+}
+
+// seconds since -> "just now", "3 min ago", "5 h ago", "7 d ago"
+function ago(s) {
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return `${Math.floor(s / 86400)} d ago`;
+}
+
+// seconds -> "1:23"
+function mmss(s) {
+  const t = Math.max(0, Math.floor(s));
+  return `${Math.floor(t / 60)}:${pad2(t % 60)}`;
 }

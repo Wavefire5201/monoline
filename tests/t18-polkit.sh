@@ -1,23 +1,11 @@
 #!/usr/bin/env bash
-# Task 18: the opt-in polkit dialog (polkitAgent). Polkit takes one agent per session and the nested
+# The opt-in polkit dialog (polkitAgent). Polkit takes one agent per session and the nested
 # shell shares the real one, so this drives the dialog with a stand-in request
 # (tests/fixtures/FakeAuthFlow.qml): a wrong password keeps it open, the right one closes it, Esc cancels.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t18-config MONOLINE_STATE_DIR=$PWD/.dev/t18-state
-fail() {
-  echo "FAIL: $*"
-  exit 1
-}
-waitfor() {
-  local cond=$1 msg=$2
-  for _ in $(seq 1 40); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
 st() { $D ipc polkit state | jq -r ".$1"; }
 rm -rf "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR"
 mkdir -p "$MONOLINE_CONFIG_DIR"

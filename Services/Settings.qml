@@ -5,13 +5,13 @@ import Quickshell
 import Quickshell.Io
 import qs.Theme
 
-// Persisted user settings: $MONOLINE_CONFIG_DIR/settings.json (default ~/.config/monoline).
+// Persisted user settings: $MONOLINE_CONFIG_DIR/settings.json (default $XDG_CONFIG_HOME/monoline).
 Singleton {
   id: root
 
-  readonly property string dir: Quickshell.env("MONOLINE_CONFIG_DIR") || Quickshell.env("HOME") + "/.config/monoline"
+  readonly property string dir: Quickshell.env("MONOLINE_CONFIG_DIR") || (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/monoline"
   readonly property string cacheDir: Quickshell.env("MONOLINE_CACHE_DIR") || (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/monoline"
-  readonly property string stateDir: Quickshell.env("MONOLINE_STATE_DIR") || Quickshell.env("HOME") + "/.local/state/monoline"
+  readonly property string stateDir: Quickshell.env("MONOLINE_STATE_DIR") || (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/monoline"
 
   // True once settings.json has been read (or found missing), so nothing acts on the defaults first.
   property bool loaded: false

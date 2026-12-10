@@ -1,23 +1,10 @@
 #!/usr/bin/env bash
-# Task 16: with launchPrefix set (["app2unit", "--"], ["uwsm", "app", "--"]), apps and their actions
+# With launchPrefix set (["app2unit", "--"], ["uwsm", "app", "--"]), apps and their actions
 # start as `PREFIX entry.desktop[:action]` instead of running Exec. Uses a recorder as the prefix.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t16-config MONOLINE_STATE_DIR=$PWD/.dev/t16-state
-fail() {
-  echo "FAIL: $*"
-  exit 1
-}
-L() { $D ipc launcher "$@"; }
-waitfor() {
-  local cond=$1 msg=$2
-  for _ in $(seq 1 40); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
 
 data=$PWD/.dev/t16-data rec=$PWD/.dev/t16-launches
 rm -rf "$data" "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR" "$rec" .dev/t16-exec

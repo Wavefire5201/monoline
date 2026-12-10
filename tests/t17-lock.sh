@@ -1,30 +1,13 @@
 #!/usr/bin/env bash
-# Task 17: the opt-in lock screen (lockScreen) locks over IPC, keeps the session locked on a wrong
+# The opt-in lock screen (lockScreen) locks over IPC, keeps the session locked on a wrong
 # password and unlocks on a right one (PAM against a test stack: pam_deny, then pam_permit), and
 # idleLockMinutes / idleOffMinutes lock and blank the screen after idle. Never reaches loginctl.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-D=scripts/dev-nested.sh
+source tests/lib.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t17-config MONOLINE_STATE_DIR=$PWD/.dev/t17-state
 export MONOLINE_PAM_DIR=$PWD/.dev/t17-pam
-fail() {
-  echo "FAIL: $*"
-  exit 1
-}
-waitfor() {
-  local cond=$1 msg=$2 n=${3:-40}
-  for _ in $(seq 1 "$n"); do
-    eval "$cond" && return 0
-    sleep 0.25
-  done
-  fail "$msg"
-}
 state() { $D ipc lock state | jq -r ".$1"; }
-nested() { (
-  set -a
-  source .dev/nested.env
-  "$@"
-); }
 dpms() { nested hyprctl monitors -j | jq -r '.[0].dpmsStatus'; }
 pam() { printf 'auth required %s\n' "$1" > "$MONOLINE_PAM_DIR/login"; }
 settings() { printf '%s\n' "$1" > "$MONOLINE_CONFIG_DIR/settings.json"; }

@@ -8,12 +8,10 @@ import qs.Widgets
 Seg {
   id: seg
   property var monitor: null
-  // On a monitor without focus (several monitors), its active workspace is outlined, not filled.
+  // On a monitor without focus (several monitors), its active workspace is shaded, not green.
   readonly property bool focusedHere: !Wm.multi || !!monitor?.focused
   readonly property var ids: Wm.idsFor(monitor)
   readonly property int activeId: Wm.activeOn(monitor)
-  lineRight: true
-  padL: Theme.pad  // same air as the clock on the right end
   padR: 0
 
   Repeater {

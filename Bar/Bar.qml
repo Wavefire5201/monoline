@@ -29,14 +29,15 @@ PanelWindow {
   readonly property var tray: segs.tray ?? null
   readonly property var clock: segs.clock ?? null
   readonly property var sys: segs.sys ?? null
-  readonly property var vol: segs.volume ?? null
+  readonly property var volume: segs.volume ?? null
   readonly property alias rightGroup: rightSide
+  // Which segments show, by name. A binding, so a hidden segment's destroyed item drops out at once.
+  readonly property var segments: {
+    const out = {};  // QML's JS has no Object.fromEntries
+    for (const n of Settings.segmentNames) out[n] = !!segs[n]?.visible;
+    return out;
+  }
   readonly property alias centerGroup: centerSide
-  readonly property var segments: ({ media: !!segs.media?.visible, tray: !!segs.tray?.visible, privacy: !!segs.privacy?.visible,
-                                      ai: !!segs.ai?.visible, notif: !!segs.notif?.visible, bt: !!segs.bt?.visible,
-                                      coffee: !!segs.coffee?.visible, battery: !!segs.battery?.visible, network: !!segs.network?.visible,
-                                      workspaces: !!segs.workspaces?.visible, title: !!segs.title?.visible, clock: !!segs.clock?.visible,
-                                      volume: !!segs.volume?.visible, sys: !!segs.sys?.visible })
   signal openHistory()
   signal openCommands(string query)
 

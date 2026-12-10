@@ -66,12 +66,12 @@ Scope {
   }
 
   // Each query is followed by a sentinel that qalc echoes, so multi-line answers can't shift later ones.
-  function send(q): void { qalc.write(q.expr.replace(/[\r\n]/g, " ") + `\n"@@hl${q.id}"\n`); }
+  function send(q): void { qalc.write(q.expr.replace(/[\r\n]/g, " ") + `\n"@@ml${q.id}"\n`); }
 
   function onLine(line: string): void {
     const head = root.queue[0];
     if (!head) return;
-    if (line === `"@@hl${head.id}"`) {
+    if (line === `"@@ml${head.id}"`) {
       root.queue.shift();
       head.cb(head.lines.find(l => !/^(error|warning):/i.test(l)) ?? null);
     } else if (line.trim()) {

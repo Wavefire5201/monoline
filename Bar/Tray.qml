@@ -68,7 +68,11 @@ Item {
     onClicked: drawer.toggle()
   }
 
-  Rectangle { width: 1; height: parent.height; color: Theme.line2 }  // divider, as Seg.lineLeft
+  // Dividers, set by Group from the tray's side (as for Seg).
+  property bool lineLeft: false
+  property bool lineRight: false
+  Rectangle { visible: drawer.lineLeft; width: 1; height: parent.height; color: Theme.line2 }
+  Rectangle { visible: drawer.lineRight; anchors.right: parent.right; width: 1; height: parent.height; color: Theme.line2 }
 
   // The sweep lies on the bar's top hairline (the content row starts 1 px below it).
   Rectangle {

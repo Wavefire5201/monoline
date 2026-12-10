@@ -28,11 +28,11 @@ Scope {
   // whole query per entry (259× on open, ~130 MB of garbage). Refresh explicitly, debounce the rest.
   property var items: []
 
+  // Recent refreshes and keystroke-to-frame latencies (200–400 of them), for the debug target's perf().
+  property var perfLog: []
   // keep: a background refresh (link cards, thumbnails, icons landing) leaves a selection you moved (or
   // opened ^l on) on the same item; an untouched one stays on the top row, so an entry arriving there
   // is selected. A new query or mode starts at the top.
-  // Last 200 refreshes and keystroke-to-frame latencies, for `ipc call launcher perf`.
-  property var perfLog: []
   function refresh(keep: bool): void {
     const t0 = Date.now();
     const q = model.query.trim();
