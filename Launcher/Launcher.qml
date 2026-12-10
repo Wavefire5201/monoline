@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -10,7 +11,7 @@ import qs.Services
 // full-screen: a transparent full-screen surface would cost ~14 MB per buffer. A click elsewhere closes it.
 PanelWindow {
   id: root
-  property alias model: model
+  property alias model: launcherModel
   property bool shown: false
   readonly property string look: Settings.launcherLook === "palette" ? "palette" : "fzf"
   signal dismissed()
@@ -19,7 +20,7 @@ PanelWindow {
   property real keyAt: 0
   function show(mode: string): void {
     framed = false;
-    model.begin(mode);
+    launcherModel.begin(mode);
     view.item?.input.forceActiveFocus();
   }
 
@@ -34,7 +35,7 @@ PanelWindow {
   property bool nudge: false  // flipped to force one more frame (and commit)
   onShownChanged: {
     if (shown) { kb = WlrKeyboardFocus.OnDemand; step = 1; }
-    else { step = 3; kb = WlrKeyboardFocus.None; model.end(); }
+    else { step = 3; kb = WlrKeyboardFocus.None; launcherModel.end(); }
   }
   Connections {
     target: root.contentItem.Window.window
@@ -51,7 +52,7 @@ PanelWindow {
 
   screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
   anchors.top: true
-  margins.top: Math.round((screen?.height ?? 1440) * 0.2)
+  margins.top: Math.round((screen?.height ?? 1440) * 0.2) // qmllint disable redundant-optional-chaining
   implicitWidth: view.item?.implicitWidth ?? 1
   implicitHeight: view.item?.implicitHeight ?? 1
   color: "transparent"
@@ -63,7 +64,7 @@ PanelWindow {
   Region { id: noInput }
 
   function close(): void { root.dismissed(); }
-  function activate(): void { if (model.activate()) root.close(); }
+  function activate(): void { if (launcherModel.activate()) root.close(); }
 
   // An action's shortcut ("^x", "^⇧x", "⇧↵") runs it from the list, without opening ^l.
   function combo(e): string {
@@ -74,29 +75,29 @@ PanelWindow {
   }
   function runShortcut(e): bool {
     const c = root.combo(e);
-    const a = c ? model.actions.find(x => x.key === c) : null;
+    const a = c ? launcherModel.actions.find(x => x.key === c) : null;
     if (!a) return false;
     a.run();
     if (!a.keep) root.close();
-    else model.kept();
+    else launcherModel.kept();
     return true;
   }
 
   function handleKey(e): void {
     root.keyAt = Date.now();
     const ctrl = e.modifiers & Qt.ControlModifier;
-    if (e.key === Qt.Key_Escape) { if (model.actionsOpen) model.actionsOpen = false; else root.close(); }
+    if (e.key === Qt.Key_Escape) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else root.close(); }
     else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) root.activate();
     // Vim-ish: ^j/^k move, ^l opens the actions, ^h goes back (emacs ^n/^p move too).
-    else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_N || e.key === Qt.Key_J))) model.move(1);
-    else if (e.key === Qt.Key_Up || (ctrl && (e.key === Qt.Key_P || e.key === Qt.Key_K))) model.move(-1);
-    else if (e.key === Qt.Key_PageDown) model.move(8);
-    else if (e.key === Qt.Key_PageUp) model.move(-8);
-    else if (e.key === Qt.Key_Tab) model.cycleMode(1);
-    else if (e.key === Qt.Key_Backtab) model.cycleMode(-1);
-    else if (ctrl && e.key === Qt.Key_L) { if (!model.actionsOpen) model.toggleActions(); }
-    else if (ctrl && e.key === Qt.Key_H) { if (model.actionsOpen) model.actionsOpen = false; }
-    else if (ctrl && (e.key === Qt.Key_Slash || e.key === Qt.Key_Question)) { model.actionsOpen = false; model.toggleHelp(); }
+    else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_N || e.key === Qt.Key_J))) launcherModel.move(1);
+    else if (e.key === Qt.Key_Up || (ctrl && (e.key === Qt.Key_P || e.key === Qt.Key_K))) launcherModel.move(-1);
+    else if (e.key === Qt.Key_PageDown) launcherModel.move(8);
+    else if (e.key === Qt.Key_PageUp) launcherModel.move(-8);
+    else if (e.key === Qt.Key_Tab) launcherModel.cycleMode(1);
+    else if (e.key === Qt.Key_Backtab) launcherModel.cycleMode(-1);
+    else if (ctrl && e.key === Qt.Key_L) { if (!launcherModel.actionsOpen) launcherModel.toggleActions(); }
+    else if (ctrl && e.key === Qt.Key_H) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; }
+    else if (ctrl && (e.key === Qt.Key_Slash || e.key === Qt.Key_Question)) { launcherModel.actionsOpen = false; launcherModel.toggleHelp(); }
     else if (!root.runShortcut(e)) return;
     e.accepted = true;
   }
@@ -117,15 +118,15 @@ PanelWindow {
   Timer { id: rearm; interval: 16; onTriggered: if (root.settled) grab.arm() }
   onSettledChanged: { if (settled) { grab.retries = 0; grab.arm(); } else grab.active = false; }
 
-  Model { id: model }
+  Model { id: launcherModel }
 
   Rectangle { width: 1; height: 1; color: root.nudge ? "#01000000" : "#02000000" }  // see `nudge`
   Loader {
     id: view
     visible: root.shown
-    sourceComponent: root.look === "palette" ? palette : fzf
+    sourceComponent: root.look === "palette" ? paletteView : fzfView
     onLoaded: item.input.forceActiveFocus()
   }
-  Component { id: fzf; FzfView { model: root.model; launcher: root } }
-  Component { id: palette; PaletteView { model: root.model; launcher: root } }
+  Component { id: fzfView; FzfView { model: root.model; launcher: root } }
+  Component { id: paletteView; PaletteView { model: root.model; launcher: root } }
 }

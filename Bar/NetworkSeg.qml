@@ -8,7 +8,7 @@ import qs.Widgets
 Seg {
   id: seg
   lineLeft: true
-  readonly property var devices: Networking.devices?.values ?? []
+  readonly property var devices: Networking.devices.values
   readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi && d.connected) ?? null
   readonly property var net: wifi ? (wifi.networks?.values ?? []).find(n => n.connected) ?? null : null
   // NetworkManager's own verdict: Quickshell lists only Wi-Fi devices, so a wired link can't be seen here.

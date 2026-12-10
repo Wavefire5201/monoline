@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.Theme
@@ -29,7 +30,7 @@ PopupWindow {
   implicitWidth: box.implicitWidth
   implicitHeight: box.implicitHeight
   anchor.window: barWindow
-  anchor.rect.width: 1
+  anchor.rect.width: 1 // qmllint disable unqualified
   anchor.rect.height: 1
   anchor.edges: Edges.Top | Edges.Left
   anchor.gravity: Edges.Top | Edges.Right

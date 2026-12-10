@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -33,16 +34,16 @@ Singleton {
   readonly property var segmentNames: ["workspaces", "media", "title", "tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
   function setFontSize(px: int): bool {
     if (!(px >= 10 && px <= 24)) { console.warn(`font size ${px} out of range; use 10–24`); return false; }
-    adapter.fontSize = px;
+    root.fontSize = px;
     return true;
   }
   // Show or hide a segment: hiding takes it out of its list; showing puts it back at the end of `side`.
   function setSegment(name: string, shown: bool, side: string): bool {
     if (!root.segmentNames.includes(name)) { console.warn(`unknown bar segment "${name}"`); return false; }
-    const lists = { left: [...adapter.barLeft], center: [...adapter.barCenter], right: [...adapter.barRight] };
+    const lists = { left: [...root.barLeft], center: [...root.barCenter], right: [...root.barRight] };
     for (const k in lists) lists[k] = lists[k].filter(n => n !== name);
     if (shown) lists[side in lists ? side : "right"].push(name);
-    adapter.barLeft = lists.left; adapter.barCenter = lists.center; adapter.barRight = lists.right;
+    root.barLeft = lists.left; root.barCenter = lists.center; root.barRight = lists.right;
     return true;
   }
   // Where a segment goes when it's shown again: its place in the default layout.
@@ -51,17 +52,17 @@ Singleton {
   }
   // Which list a segment is in ("left", "center", "right"), or "" when hidden.
   function segmentSide(name: string): string {
-    return adapter.barLeft.includes(name) ? "left" : adapter.barCenter.includes(name) ? "center" : adapter.barRight.includes(name) ? "right" : "";
+    return root.barLeft.includes(name) ? "left" : root.barCenter.includes(name) ? "center" : root.barRight.includes(name) ? "right" : "";
   }
   // Move a shown segment one place earlier (-1) or later (+1) within its list.
   function moveSegment(name: string, d: int): void {
     const side = root.segmentSide(name);
     if (!side) return;
     const key = { left: "barLeft", center: "barCenter", right: "barRight" }[side];
-    const l = [...adapter[key]], i = l.indexOf(name), j = i + d;
+    const l = [...root[key]], i = l.indexOf(name), j = i + d;
     if (j < 0 || j >= l.length) return;
     [l[i], l[j]] = [l[j], l[i]];
-    adapter[key] = l;
+    root[key] = l;
   }
 
   // Any installed family, the bundled "Iosevka", or an old font id.
@@ -70,7 +71,7 @@ Singleton {
       console.warn(`unknown font "${family}": not an installed family (see listFonts)`);
       return false;
     }
-    adapter.font = family;
+    root.font = family;
     return true;
   }
 
@@ -79,7 +80,7 @@ Singleton {
       console.warn(`unknown launcher look "${look}"; use fzf or palette`);
       return false;
     }
-    adapter.launcherLook = look;
+    root.launcherLook = look;
     return true;
   }
 
@@ -88,7 +89,7 @@ Singleton {
       console.warn(`bar opacity ${v} out of range; use 0.3–1`);
       return false;
     }
-    adapter.barOpacity = v;
+    root.barOpacity = v;
     return true;
   }
 

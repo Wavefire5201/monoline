@@ -10,6 +10,7 @@ wins, else the fixed-size icon nearest 48 px. Absolute paths pass through if the
 monoline loads icons from these paths with Image (decoded at display size, not cached) instead of
 image://icon, whose QIcon engines keep every parsed SVG alive (~45 MB after a few launcher searches).
 """
+
 import argparse
 import configparser
 import hashlib
@@ -18,6 +19,7 @@ import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+import contextlib
 
 EXTS = (".svg", ".png", ".xpm")
 WANT = 48
@@ -44,7 +46,7 @@ def rasterise(src, dest_dir):
         st = os.stat(src)
     except OSError:
         return None
-    key = hashlib.sha1(f"{src}:{st.st_mtime_ns}:{RASTER_PX}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{src}:{st.st_mtime_ns}:{RASTER_PX}".encode(), usedforsecurity=False).hexdigest()[:16]
     dest = os.path.join(dest_dir, key + ".png")
     if os.path.isfile(dest):
         return dest
@@ -59,23 +61,24 @@ def rasterise(src, dest_dir):
         os.replace(tmp, dest)
         return dest
     except (OSError, subprocess.SubprocessError):
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(tmp)
-        except OSError:
-            pass
         return None
 
 
 def data_dirs():
     home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
     dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    return [os.path.expanduser("~/.icons"), os.path.join(home, "icons")] + \
-           [os.path.join(d, "icons") for d in dirs.split(":") if d]
+    return [os.path.expanduser("~/.icons"), os.path.join(home, "icons")] + [
+        os.path.join(d, "icons") for d in dirs.split(":") if d
+    ]
 
 
 def current_theme():
-    for path, section, key in ((os.path.expanduser("~/.config/kdeglobals"), "Icons", "Theme"),
-                               (os.path.expanduser("~/.config/gtk-3.0/settings.ini"), "Settings", "gtk-icon-theme-name")):
+    for path, section, key in (
+        (os.path.expanduser("~/.config/kdeglobals"), "Icons", "Theme"),
+        (os.path.expanduser("~/.config/gtk-3.0/settings.ini"), "Settings", "gtk-icon-theme-name"),
+    ):
         cp = configparser.ConfigParser(interpolation=None, strict=False)
         try:
             cp.read(path)
@@ -105,8 +108,8 @@ class Theme:
                 break
             meta = cp["Icon Theme"]
             self.inherits = [t.strip() for t in meta.get("Inherits", "").split(",") if t.strip()]
-            for sub in (meta.get("Directories", "") + "," + meta.get("ScaledDirectories", "")).split(","):
-                sub = sub.strip()
+            for entry in (meta.get("Directories", "") + "," + meta.get("ScaledDirectories", "")).split(","):
+                sub = entry.strip()
                 if not sub or not cp.has_section(sub):
                     continue
                 d = cp[sub]
@@ -179,14 +182,15 @@ def main():
             continue
         path = next((p for p in (t.lookup(name) for t in chain) if p), None)
         if not path:
-            path = next((os.path.join(pixmaps, name + e) for e in EXTS
-                         if os.path.isfile(os.path.join(pixmaps, name + e))), None)
+            path = next(
+                (os.path.join(pixmaps, name + e) for e in EXTS if os.path.isfile(os.path.join(pixmaps, name + e))), None
+            )
         if path:
             out[name] = path
     if args.raster:
         os.makedirs(args.raster, exist_ok=True)
         with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
-            done = dict(zip(out, pool.map(lambda p: rasterise(p, args.raster), out.values())))
+            done = dict(zip(out, pool.map(lambda p: rasterise(p, args.raster), out.values()), strict=False))
         out = {n: p for n, p in done.items() if p}
     if args.cache:
         merged = {}
@@ -204,10 +208,8 @@ def main():
             keep = {os.path.basename(p) for p in out.values()}
             for f in os.listdir(args.raster):
                 if f not in keep:
-                    try:
+                    with contextlib.suppress(OSError):
                         os.unlink(os.path.join(args.raster, f))
-                    except OSError:
-                        pass
         os.makedirs(os.path.dirname(args.cache) or ".", exist_ok=True)
         tmp = args.cache + ".tmp"
         with open(tmp, "w") as f:

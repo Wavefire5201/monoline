@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 //@ pragma UseQApplication
 // Software Qt Quick: no GPU context per window. Saves ~50 MB per bar; the flat hairline look needs no shaders.
 //@ pragma Env QT_QUICK_BACKEND=software
@@ -178,7 +179,7 @@ ShellRoot {
       return JSON.stringify({ titleRight: Math.round(b.centerGroup.x + b.title.parent.x + b.title.width), rightLeft: Math.round(b.rightGroup.x),
                                titleTextWidth: Math.round(b.title.textWidth) });
     }
-    function tray(): string { return JSON.stringify(bars.instances[0]?.tray.state() ?? {}); }
+    function tray(): string { return JSON.stringify(bars.instances[0]?.tray.snapshot() ?? {}); }
     function calendar(): string {
       const c = bars.instances[0]?.clock.calendar;
       return JSON.stringify({ open: c?.open ?? false, visible: c?.visible ?? false, month: c?.month ?? -1, year: c?.year ?? -1 });

@@ -6,8 +6,17 @@ cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t12-config MONOLINE_STATE_DIR=$PWD/.dev/t12-state
 export FAKE_BACKLIGHT=$PWD/.dev/t12-backlight PATH=$PWD/tests/fixtures/backlight-bin:$PATH
-fail() { echo "FAIL: $*"; exit 1; }
-waitfor() { local cond=$1 msg=$2; for _ in $(seq 1 30); do eval "$cond" && return 0; sleep 0.1; done; fail "$msg"; }
+fail() {
+  echo "FAIL: $*"; exit 1
+}
+waitfor() {
+  local cond=$1 msg=$2
+  for _ in $(seq 1 30); do
+    eval "$cond" && return 0
+    sleep 0.1
+  done
+  fail "$msg"
+}
 
 echo 50 > "$FAKE_BACKLIGHT"
 $D run

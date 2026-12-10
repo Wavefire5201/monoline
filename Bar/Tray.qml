@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
@@ -33,7 +34,7 @@ Item {
   implicitWidth: Math.round(Theme.pad * 2 + dotsW + (iconsW - dotsW) * w)
 
   function toggle(): void { pinned = !pinned; }
-  function state(): var { return { open, pinned, w: Math.round(w * 100) / 100, count }; }
+  function snapshot(): var { return { open, pinned, w: Math.round(w * 100) / 100, count }; }
 
   onOpenChanged: {
     widthAnim.stop(); sweepAnim.stop();
@@ -82,8 +83,8 @@ Item {
   QsMenuAnchor {
     id: menu
     anchor.window: drawer.barWindow
-    anchor.edges: Edges.Top
-    anchor.gravity: Edges.Top
+    anchor.edges: Edges.Top // qmllint disable incompatible-type
+    anchor.gravity: Edges.Top // qmllint disable incompatible-type
   }
 
   Repeater {

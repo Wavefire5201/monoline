@@ -8,7 +8,9 @@
 // digits in it), then scoreP() per keystroke. A query char missing from the mask rejects with one AND,
 // which is most entries; nothing is allocated per comparison.
 
-function alnum(c) { return (c >= 97 && c <= 122) || (c >= 48 && c <= 57); }
+function alnum(c) {
+  return (c >= 97 && c <= 122) || (c >= 48 && c <= 57);
+}
 
 // Bit per a–z, digits share 5 bits; other characters don't filter.
 function maskOf(t) {
@@ -16,7 +18,7 @@ function maskOf(t) {
   for (let i = 0; i < t.length; i++) {
     const c = t.charCodeAt(i);
     if (c >= 97 && c <= 122) m |= 1 << (c - 97);
-    else if (c >= 48 && c <= 57) m |= 1 << (26 + (c - 48) % 5);
+    else if (c >= 48 && c <= 57) m |= 1 << (26 + ((c - 48) % 5));
   }
   return m;
 }
@@ -26,8 +28,7 @@ function prep(text, lowered, cap) {
   let t = lowered ? String(text ?? "") : String(text ?? "").toLowerCase();
   if (cap && t.length > cap) t = t.slice(0, cap);
   let s = "";
-  for (let i = 0; i < t.length; i++)
-    if (i === 0 || !alnum(t.charCodeAt(i - 1))) s += t[i];
+  for (let i = 0; i < t.length; i++) if (i === 0 || !alnum(t.charCodeAt(i - 1))) s += t[i];
   return { t, s, m: maskOf(t) };
 }
 
@@ -55,11 +56,15 @@ function scoreP(q, p, qm) {
   return gaps === null ? null : 1000 - Math.min(gaps, 500) - len / 10;
 }
 
-function qmask(q) { return maskOf(q); }
+function qmask(q) {
+  return maskOf(q);
+}
 
 // Characters skipped between matches when q is a subsequence of t, else null.
 function subseqGaps(q, t) {
-  let i = 0, gaps = 0, last = -1;
+  let i = 0,
+    gaps = 0,
+    last = -1;
   for (let j = 0; j < t.length && i < q.length; j++) {
     if (t.charCodeAt(j) !== q.charCodeAt(i)) continue;
     if (last >= 0) gaps += j - last - 1;
@@ -88,17 +93,25 @@ function score(query, text, lowered) {
 }
 
 function best(query, fields, lowered) {
-  return bestP(String(query ?? "").toLowerCase(), fields.map(f => prep(f, lowered)));
+  return bestP(
+    String(query ?? "").toLowerCase(),
+    fields.map(f => prep(f, lowered)),
+  );
 }
 
 // Search narrowing. A query can only match what its prefixes matched, so keep each searched query's
 // hits along the current prefix chain: typing on and backspacing both rescore just those.
 //   const n = narrow();  per keystroke: const cands = pool(n, ql, all, gen); ...; keep(n, ql, hits)
 // gen: bump when the data or anything searched (a link card's title) changes.
-function narrow() { return { stack: [], gen: 0 }; }
+function narrow() {
+  return { stack: [], gen: 0 };
+}
 
 function pool(n, ql, all, gen) {
-  if (n.gen !== gen) { n.stack = []; n.gen = gen; }
+  if (n.gen !== gen) {
+    n.stack = [];
+    n.gen = gen;
+  }
   while (n.stack.length && !ql.startsWith(n.stack[n.stack.length - 1].q)) n.stack.pop();
   return n.stack.length && ql !== "" ? n.stack[n.stack.length - 1].hits : all;
 }
@@ -106,5 +119,6 @@ function pool(n, ql, all, gen) {
 function keep(n, ql, hits) {
   if (ql === "") return;
   const top = n.stack[n.stack.length - 1];
-  if (top && top.q === ql) top.hits = hits; else n.stack.push({ q: ql, hits });
+  if (top && top.q === ql) top.hits = hits;
+  else n.stack.push({ q: ql, hits });
 }

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Theme
 import qs.Widgets
@@ -23,7 +24,7 @@ Item {
   }
 
   Column {
-    id: top
+    id: content
     x: root.m
     y: root.m
     width: root.inner
@@ -47,7 +48,7 @@ Item {
       id: shot
       visible: root.kind === "image" && status === Image.Ready
       source: root.kind === "image" ? (root.p.image ?? "") : ""
-      readonly property real room: details.y - root.m - 2 * top.spacing - headRow.height
+      readonly property real room: details.y - root.m - 2 * content.spacing - headRow.height
       readonly property real aspect: (root.p.imageH ?? 1) / Math.max(1, root.p.imageW ?? 1)
       width: parent.width
       height: visible ? Math.max(0, Math.round(Math.min(room, width * aspect))) : 0
@@ -91,7 +92,7 @@ Item {
   // A link's description: a few lines under the title.
   Text {
     x: root.m
-    y: top.y + top.height + top.spacing
+    y: content.y + content.height + content.spacing
     width: root.inner
     visible: root.kind === "link" && !!root.p.text
     text: root.kind === "link" ? (root.p.text ?? "") : ""
@@ -108,9 +109,9 @@ Item {
   Text {
     id: body
     x: root.m
-    y: top.y + top.height + top.spacing
+    y: content.y + content.height + content.spacing
     width: root.inner
-    height: Math.max(0, details.y - y - top.spacing)
+    height: Math.max(0, details.y - y - content.spacing)
     visible: root.kind !== "link" && !!root.p.text
     // The pane shows ~30 lines: laying out all 8 KB per selection change cost a frame.
     text: root.kind !== "link" ? String(root.p.text ?? "").slice(0, 2500) : ""
@@ -136,13 +137,14 @@ Item {
     Repeater {
       model: root.rows
       delegate: Row {
+        id: field
         required property var modelData
-        T { width: 11 * Theme.size * 0.6; text: modelData[0]; color: Theme.dim }
+        T { width: 11 * Theme.size * 0.6; text: field.modelData[0]; color: Theme.dim }
         T {
           width: root.inner - 11 * Theme.size * 0.6
-          text: String(modelData[1] ?? "")
+          text: String(field.modelData[1] ?? "")
           elide: Text.ElideMiddle
-          color: String(modelData[1]).startsWith("yes") ? Theme.green : Theme.fg
+          color: String(field.modelData[1]).startsWith("yes") ? Theme.green : Theme.fg
         }
       }
     }

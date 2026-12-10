@@ -6,10 +6,11 @@ f=${FAKE_BACKLIGHT:?}
 p=$(cat "$f")
 for a; do
   case $a in
-    *%+) p=$(( p + ${a%\%+} )) ;;
-    *%-) p=$(( p - ${a%\%-} )) ;;
+    *%+) p=$((p + ${a%\%+})) ;;
+    *%-) p=$((p - ${a%\%-})) ;;
   esac
 done
-(( p > 100 )) && p=100; (( p < 1 )) && p=1
+((p > 100)) && p=100
+((p < 1)) && p=1
 echo "$p" > "$f"
-echo "panel,backlight,$(( p * 240 )),$p%,24000"
+echo "panel,backlight,$((p * 240)),$p%,24000"

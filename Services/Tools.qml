@@ -18,8 +18,8 @@ Singleton {
 
   Process {
     running: true
-    command: ["sh", "-c", 'for t; do command -v "$t" >/dev/null 2>&1 && echo "$t"; done; echo @@
-      command -v xdg-user-dir >/dev/null 2>&1 && { xdg-user-dir PICTURES; xdg-user-dir DOWNLOAD; }', "sh"].concat(root.optional)
+    command: ["sh", "-c", 'for t; do command -v "$t" >/dev/null 2>&1 && echo "$t"; done; echo @@\n'
+      + 'command -v xdg-user-dir >/dev/null 2>&1 && { xdg-user-dir PICTURES; xdg-user-dir DOWNLOAD; }', "sh"].concat(root.optional)
     stdout: StdioCollector {
       onStreamFinished: {
         const [tools, dirs] = text.split("@@\n");

@@ -3,11 +3,13 @@
 # refused before any connection.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-fail() { echo "FAIL: $*"; exit 1; }
+fail() {
+  echo "FAIL: $*"; exit 1
+}
 for url in http://127.0.0.1/ http://127.1:8080/ http://0x7f.0.0.1/ http://2130706433/ http://localhost/ \
-           http://10.0.0.1/ http://192.168.1.20:8080/ http://[::1]/ http://[::ffff:127.0.0.1]/ http://169.254.169.254/latest; do
+  http://10.0.0.1/ http://192.168.1.20:8080/ 'http://[::1]/' 'http://[::ffff:127.0.0.1]/' http://169.254.169.254/latest; do
   out=$(python3 -I scripts/link-fetch.py page "$url" || true)
-  [[ $(jq -r .reason <<<"$out") == private ]] || fail "$url → $out"
+  [[ $(jq -r .reason <<< "$out") == private ]] || fail "$url → $out"
 done
 [[ $(python3 -I scripts/link-fetch.py page "https://user:pw@example.com/" | jq -r .reason) == secret ]] || fail "credentials in URL not refused"
 [[ $(python3 -I scripts/link-fetch.py page "file:///etc/passwd" | jq -r .reason) == scheme ]] || fail "file:// not refused"

@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import qs.Theme
@@ -24,7 +25,7 @@ HBox {
     anchors.fill: parent
 
     Column {
-      id: left
+      id: results
       width: Math.round(parent.width * 0.54)
       height: parent.height
 
@@ -138,9 +139,10 @@ HBox {
             model: [["↵", root.model.actionsOpen ? "run" : (root.model.current?.actions?.[0]?.title ?? "open")], ["^l", "actions"], ["tab", "mode"],
                     ["^/", "help"], ["esc", root.model.actionsOpen ? "back" : "close"]]
             delegate: Row {
+              id: hint
               required property var modelData
-              T { text: modelData[0]; color: Theme.green; font.pixelSize: Theme.small }
-              T { text: " " + modelData[1] + "   "; color: Theme.dim; font.pixelSize: Theme.small }
+              T { text: hint.modelData[0]; color: Theme.green; font.pixelSize: Theme.small }
+              T { text: " " + hint.modelData[1] + "   "; color: Theme.dim; font.pixelSize: Theme.small }
             }
           }
         }
@@ -151,7 +153,7 @@ HBox {
 
     Preview {
       id: previewPane
-      width: parent.width - left.width - 1
+      width: parent.width - results.width - 1
       height: parent.height
       item: root.model.current
     }

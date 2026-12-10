@@ -6,8 +6,9 @@ cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/ram-config MONOLINE_STATE_DIR=$PWD/.dev/ram-state
 m() {
-  local pid; pid=$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')
-  python3 - "$pid" "$1" <<'EOF'
+  local pid
+  pid=$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')
+  python3 - "$pid" "$1" << 'EOF'
 import re, sys
 pid, label = sys.argv[1], sys.argv[2]
 uss = pss = js = 0; name = ""
@@ -24,11 +25,43 @@ EOF
 $D run --dbus
 sleep 8
 m "idle (bar, notifications, OSD)"
-for _ in 1 2 3 4 5; do $D ipc launcher toggle; sleep 0.5; $D type 'fi'; sleep 0.4; $D type -k Down; $D type -k Escape; sleep 0.4; done
-sleep 2; m "+ 5 app searches"
-for _ in 1 2 3; do $D ipc launcher open clip; sleep 2.5; $D type -k Down; $D type -k Down; sleep 0.4; $D type -k Escape; sleep 0.4; done
-sleep 2; m "+ 3 clipboard opens"
-for _ in 1 2 3; do $D ipc launcher open emoji; sleep 0.8; $D type 'heart'; sleep 0.4; $D type -k Escape; sleep 0.3
-  $D ipc launcher toggle; sleep 0.4; $D type '12*7 + sqrt(2)'; sleep 1.2; $D type -k Escape; sleep 0.3; done
-sleep 2; m "+ 3 emoji and calculator uses"
-sleep 30; m "30 s later"
+for _ in 1 2 3 4 5; do
+  $D ipc launcher toggle
+  sleep 0.5
+  $D type 'fi'
+  sleep 0.4
+  $D type -k Down
+  $D type -k Escape
+  sleep 0.4
+done
+sleep 2
+m "+ 5 app searches"
+for _ in 1 2 3; do
+  $D ipc launcher open clip
+  sleep 2.5
+  $D type -k Down
+  $D type -k Down
+  sleep 0.4
+  $D type -k Escape
+  sleep 0.4
+done
+sleep 2
+m "+ 3 clipboard opens"
+for _ in 1 2 3; do
+  $D ipc launcher open emoji
+  sleep 0.8
+  $D type 'heart'
+  sleep 0.4
+  $D type -k Escape
+  sleep 0.3
+  $D ipc launcher toggle
+  sleep 0.4
+  $D type '12*7 + sqrt(2)'
+  sleep 1.2
+  $D type -k Escape
+  sleep 0.3
+done
+sleep 2
+m "+ 3 emoji and calculator uses"
+sleep 30
+m "30 s later"

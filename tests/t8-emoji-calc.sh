@@ -7,15 +7,31 @@ cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t8-config MONOLINE_STATE_DIR=$PWD/.dev/t8-state MONOLINE_CACHE_DIR=$PWD/.dev/t8-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t8-clip/db
-fail() { echo "FAIL: $*"; exit 1; }
+fail() {
+  echo "FAIL: $*"; exit 1
+}
 L() { $D ipc launcher "$@"; }
-waitfor() { local cond=$1 msg=$2 n=${3:-40}; for _ in $(seq 1 "$n"); do eval "$cond" && return 0; sleep 0.25; done; fail "$msg"; }
+waitfor() {
+  local cond=$1 msg=$2 n=${3:-40}
+  for _ in $(seq 1 "$n"); do
+    eval "$cond" && return 0
+    sleep 0.25
+  done
+  fail "$msg"
+}
 errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
-paste() { (source .dev/nested.env; WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2>/dev/null) || true; }
+paste() { (
+  source .dev/nested.env
+  WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 3 wl-paste --no-newline 2> /dev/null
+) || true; }
 qalcs() { pgrep -c -P "$(pgrep -g "$(cat .dev/qs.pgid)" -x 'qs|quickshell')" -x qalc || true; }
-open_run() { L toggle; waitfor '[[ $(L isOpen) == true ]]' "launcher did not open"; }
+open_run() {
+  L toggle
+  waitfor '[[ $(L isOpen) == true ]]' "launcher did not open"
+}
 
-rm -rf .dev/t8-config .dev/t8-state .dev/t8-cache .dev/t8-clip; mkdir -p .dev/t8-clip
+rm -rf .dev/t8-config .dev/t8-state .dev/t8-cache .dev/t8-clip
+mkdir -p .dev/t8-clip
 $D run
 
 # Emoji mode.
@@ -67,7 +83,11 @@ sleep 0.8
 [[ $(qalcs) == 0 ]] || fail "'firefox' started qalc"
 $D type -k Escape
 # Opened and closed quickly while qalc starts (Review Focus 4).
-for _ in $(seq 1 10); do L toggle; $D type '2+2'; L close; done
+for _ in $(seq 1 10); do
+  L toggle
+  $D type '2+2'
+  L close
+done
 sleep 1.5
 [[ $(qalcs) == 0 ]] || fail "$(qalcs) qalc left after 10 quick toggles"
 open_run

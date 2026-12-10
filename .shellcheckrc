@@ -1,0 +1,2 @@
+# Tests pass single-quoted conditions to eval on purpose (waitfor '[[ $(L query) == x ]]').
+disable=SC2016

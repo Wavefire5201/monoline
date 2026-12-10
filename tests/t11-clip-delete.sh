@@ -6,17 +6,28 @@ cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t11-config MONOLINE_STATE_DIR=$PWD/.dev/t11-state MONOLINE_CACHE_DIR=$PWD/.dev/t11-cache
 export CLIPHIST_DB_PATH=$PWD/.dev/t11-clip/db
-fail() { echo "FAIL: $*"; exit 1; }
+fail() {
+  echo "FAIL: $*"; exit 1
+}
 L() { $D ipc launcher "$@"; }
-waitfor() { local cond=$1 msg=$2; for _ in $(seq 1 40); do eval "$cond" && return 0; sleep 0.25; done; fail "$msg"; }
+waitfor() {
+  local cond=$1 msg=$2
+  for _ in $(seq 1 40); do
+    eval "$cond" && return 0
+    sleep 0.25
+  done
+  fail "$msg"
+}
 
-rm -rf .dev/t11-clip "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR" "$MONOLINE_CACHE_DIR"; mkdir -p .dev/t11-clip
+rm -rf .dev/t11-clip "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR" "$MONOLINE_CACHE_DIR"
+mkdir -p .dev/t11-clip
 for w in one two three four; do printf 'entry %s' "$w" | cliphist store; done
 
 $D run
 L open clip
 waitfor '[[ $(L results | wc -l) == 4 ]]' "want 4 rows, got: $(L results | tr '\n' '|')"
-$D type -k Down; sleep 0.3
+$D type -k Down
+sleep 0.3
 [[ $(L selected) == 1 ]] || fail "selected $(L selected), want 1"
 $D type -M ctrl x -m ctrl
 # No waiting: the row has to be gone by the time the key has been handled.
@@ -29,16 +40,21 @@ sleep 1
 L close
 
 # Copy an older entry (⇧↵ closes), with the real wl-paste hook storing it like a live session does.
-nested() { (set -a; source .dev/nested.env; "$@"); }
+nested() { (
+  set -a
+  source .dev/nested.env
+  "$@"
+); }
 nested wl-copy --clear
-nested setsid wl-paste --type text --watch scripts/clip-store >/dev/null 2>&1 &
+nested setsid wl-paste --type text --watch scripts/clip-store > /dev/null 2>&1 &
 watcher=$!
 trap 'kill $watcher 2>/dev/null' EXIT
 sleep 0.5
 before=$(cliphist list | wc -l)
 L open clip
 waitfor '[[ $(L results | sed -n 3p) == "entry one" ]]' "row 3 is '$(L results | sed -n 3p)', want 'entry one'"
-$D type -k Down -k Down; sleep 0.2
+$D type -k Down -k Down
+sleep 0.2
 $D type -M shift -k Return -m shift
 waitfor '[[ $(L isOpen) == false ]]' "⇧↵ did not close"
 L open clip

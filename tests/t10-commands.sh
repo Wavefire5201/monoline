@@ -4,9 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t10-config MONOLINE_STATE_DIR=$PWD/.dev/t10-state
-fail() { echo "FAIL: $*"; exit 1; }
+fail() {
+  echo "FAIL: $*"; exit 1
+}
 L() { $D ipc launcher "$@"; }
-waitfor() { local cond=$1 msg=$2; for _ in $(seq 1 40); do eval "$cond" && return 0; sleep 0.25; done; fail "$msg"; }
+waitfor() {
+  local cond=$1 msg=$2
+  for _ in $(seq 1 40); do
+    eval "$cond" && return 0
+    sleep 0.25
+  done
+  fail "$msg"
+}
 errors() { $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign|is not defined' && fail "QML errors in log" || true; }
 
 rm -rf "$MONOLINE_CONFIG_DIR" "$MONOLINE_STATE_DIR"
@@ -28,8 +37,16 @@ L search settings
 waitfor 'has "font ›"' "settings menu lacks 'font ›': $(results)"
 for row in "font size ›" "look ›" "bar ›" "bar opacity ›"; do has "$row" || fail "settings menu lacks '$row': $(results)"; done
 L results | grep -q '^clock: ' || fail "settings menu lacks the clock toggle: $(results)"
-sel() { local want=$1 i; for i in $(seq 0 30); do [[ $(L results | sed -n "$(( $(L selected) + 1 ))p") == "$want" ]] && return 0; $D type -k Down; done; fail "can't select '$want'"; }
-sel "font ›"; $D type -k Return
+sel() {
+  local want=$1
+  for _ in $(seq 0 30); do
+    [[ $(L results | sed -n "$(($(L selected) + 1))p") == "$want" ]] && return 0
+    $D type -k Down
+  done
+  fail "can't select '$want'"
+}
+sel "font ›"
+$D type -k Return
 waitfor '[[ $(L query) == "font " && $(L isOpen) == true ]]' "font › gave query '$(L query)', open=$(L isOpen)"
 waitfor '[[ $(L results | head -1) == Iosevka* ]]' "font list doesn't start with Iosevka: $(results)"
 
@@ -85,7 +102,7 @@ waitfor '[[ $(L results | head -1) == reboot ]]' "reboot still armed after closi
 L close
 
 # screenshot rows when grim and slurp are installed.
-if command -v grim >/dev/null && command -v slurp >/dev/null; then
+if command -v grim > /dev/null && command -v slurp > /dev/null; then
   L search screenshot
   waitfor 'has "region → clipboard"' "screenshot menu: $(results)"
   has "screen → clipboard" || fail "screenshot menu lacks 'screen → clipboard': $(results)"

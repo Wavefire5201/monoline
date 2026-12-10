@@ -1,0 +1,13 @@
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W", "B", "UP", "S", "SIM", "PL"]
+ignore = [
+  "S603", "S607",  # subprocess with argument lists is how these scripts work
+  "PLR2004",       # magic values are fine in small scripts
+  "PLR0911", "PLR0912", "PLR0915",
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["S101"]

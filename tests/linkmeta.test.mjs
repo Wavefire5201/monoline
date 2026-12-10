@@ -27,7 +27,8 @@ for (const [u, want] of [
   ["http://2130706433/", "private"],
   ["https://deadbeef.cafe/", ""],
   ["https://1.1.1.1/", ""],
-]) check(`skip ${u}`, L.skipReason(u), want);
+])
+  check(`skip ${u}`, L.skipReason(u), want);
 
 const html = `<html><head><title>Fallback &amp; Title</title>
 <meta property="og:title" content="Hex &#8212; voice dictation">
@@ -38,10 +39,19 @@ const html = `<html><head><title>Fallback &amp; Title</title>
 <link rel="shortcut icon" href="//github.githubassets.com/favicon.ico">
 </head><body><meta property="og:title" content="ignored body tag"></body></html>`;
 check("parse og", L.parseHtml(html, "https://github.com/anomalyco/hex"), {
-  title: "Hex — voice dictation", description: "Hold a key, speak, and it pastes.", siteName: "GitHub",
-  image: "https://github.com/img/card.png", favicon: "https://github.githubassets.com/favicon.ico" });
+  title: "Hex — voice dictation",
+  description: "Hold a key, speak, and it pastes.",
+  siteName: "GitHub",
+  image: "https://github.com/img/card.png",
+  favicon: "https://github.githubassets.com/favicon.ico",
+});
 check("parse bare", L.parseHtml("<title>Just a title</title>", "https://www.example.org/a/b?c=d"), {
-  title: "Just a title", description: "", siteName: "example.org", image: "", favicon: "https://www.example.org/favicon.ico" });
+  title: "Just a title",
+  description: "",
+  siteName: "example.org",
+  image: "",
+  favicon: "https://www.example.org/favicon.ico",
+});
 check("relative", L.resolveUrl("https://a.com/x/y.html?q=1", "img/z.png"), "https://a.com/x/img/z.png");
 
 done("linkmeta.test");

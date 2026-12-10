@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -37,8 +38,8 @@ Singleton {
   }
 
   PwObjectTracker { objects: Pipewire.ready ? Pipewire.nodes.values : [] }
-  Connections { target: Pipewire.nodes; function onValuesChanged() { debounce.restart(); } }
-  Connections { target: Pipewire.links; function onValuesChanged() { debounce.restart(); } }
+  Connections { target: Pipewire.nodes; function onValuesChanged() { debounce.restart(); } } // qmllint disable incompatible-type
+  Connections { target: Pipewire.links; function onValuesChanged() { debounce.restart(); } } // qmllint disable incompatible-type
   Timer { id: debounce; interval: 200; onTriggered: root.update() }
   Connections { target: Pipewire; function onReadyChanged() { debounce.restart(); } }
   Component.onCompleted: debounce.restart()

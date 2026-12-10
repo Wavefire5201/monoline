@@ -4,19 +4,27 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 D=scripts/dev-nested.sh
 export MONOLINE_CONFIG_DIR=$PWD/.dev/t2-config MONOLINE_STATE_DIR=$PWD/.dev/t2-state
-fail() { echo "FAIL: $*"; exit 1; }
-nested() { (set -a; source .dev/nested.env; "$@"); }
+fail() {
+  echo "FAIL: $*"; exit 1
+}
+nested() { (
+  set -a
+  source .dev/nested.env
+  "$@"
+); }
 
 $D run
 sleep 2
 $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign|Unable to assign' && fail "QML errors in log"
 
-$D ipc wm focus 3; sleep 0.4
+$D ipc wm focus 3
+sleep 0.4
 [[ $(nested hyprctl activeworkspace -j | jq .id) == 3 ]] || fail "wm focus 3 did not switch workspace"
-$D ipc wm focus 1; sleep 0.4
+$D ipc wm focus 1
+sleep 0.4
 
 # Park the pointer mid-screen: over the bar it would count as ink (and hover segments).
-nested hyprctl dispatch 'hl.dsp.cursor.move({ x = 4280, y = 700 })' >/dev/null
+nested hyprctl dispatch 'hl.dsp.cursor.move({ x = 4280, y = 700 })' > /dev/null
 $D shot .dev/t2.png
 # Bottom bar: 32 px of content under a 1 px hairline at y=1407 on the 1440 px test output.
 line=$(magick .dev/t2.png -format '%[hex:p{1300,1407}]' info:)
@@ -28,22 +36,28 @@ python3 tests/bar-align.py .dev/t2.png 1408 32 > .dev/t2-align.txt || fail "segm
 if [[ $($D ipc bar tray | jq .count) -gt 0 ]]; then
   [[ $($D ipc bar tray | jq -r '"\(.open) \(.w)"') == "false 0" ]] || fail "tray not collapsed at startup: $($D ipc bar tray)"
   $D ipc bar trayToggle
-  for _ in $(seq 1 20); do [[ $($D ipc bar tray | jq .w) == 1 ]] && break; sleep 0.1; done
+  for _ in $(seq 1 20); do
+    [[ $($D ipc bar tray | jq .w) == 1 ]] && break
+    sleep 0.1
+  done
   [[ $($D ipc bar tray | jq -r '"\(.open) \(.pinned) \(.w)"') == "true true 1" ]] || fail "tray did not open: $($D ipc bar tray)"
-  $D ipc bar trayToggle; sleep 0.6
+  $D ipc bar trayToggle
+  sleep 0.6
   [[ $($D ipc bar tray | jq -r '"\(.open) \(.w)"') == "false 0" ]] || fail "tray did not collapse: $($D ipc bar tray)"
 else
   echo "SKIP tray drawer: no tray items on this bus"
 fi
 
 # Calendar: opens on the clock, changes month, closes.
-$D ipc bar calendarToggle; sleep 0.4
+$D ipc bar calendarToggle
+sleep 0.4
 [[ $($D ipc bar calendar | jq -r '"\(.open) \(.visible)"') == "true true" ]] || fail "calendar did not open: $($D ipc bar calendar)"
 m=$($D ipc bar calendar | jq .month)
 $D ipc bar calendarShift 1
-[[ $($D ipc bar calendar | jq .month) == $(( (m + 1) % 12 )) ]] || fail "calendar did not move a month"
+[[ $($D ipc bar calendar | jq .month) == $(((m + 1) % 12)) ]] || fail "calendar did not move a month"
 $D shot .dev/t2-cal.png
-$D ipc bar calendarToggle; sleep 0.3
+$D ipc bar calendarToggle
+sleep 0.3
 [[ $($D ipc bar calendar | jq .open) == false ]] || fail "calendar did not close"
 
 # Volume reads as a percentage of the real default sink ("vol 45%", or "vol muted").
@@ -52,43 +66,67 @@ want=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ | awk '{ if ($3 == "[MUTED]") print
 
 # Bluetooth stays out of the bar while the adapter is off; its commands are in the launcher either way.
 # Read-only: the adapter is the real one (system bus), so the test never toggles it.
-if [[ $(bluetoothctl show 2>/dev/null | awk '/Powered:/ {print $2}') == no ]]; then
+if [[ $(bluetoothctl show 2> /dev/null | awk '/Powered:/ {print $2}') == no ]]; then
   [[ $($D ipc bar segment bt) == false ]] || fail "bluetooth segment shown while the adapter is off"
 fi
 $D ipc launcher open ""
-sleep 0.6; $D type 'bluetooth'
-for _ in $(seq 1 20); do [[ $($D ipc launcher results) == *"bluetooth: turn "* ]] && break; sleep 0.1; done
+sleep 0.6
+$D type 'bluetooth'
+for _ in $(seq 1 20); do
+  [[ $($D ipc launcher results) == *"bluetooth: turn "* ]] && break
+  sleep 0.1
+done
 [[ $($D ipc launcher results) == *"bluetooth: turn "* ]] || fail "no bluetooth command: $($D ipc launcher results | head -3 | tr '\n' '|')"
 $D ipc launcher close
 
 # System overview: opens on the cpu/mem segment with disks, load and a network rate, then closes.
 $D ipc bar sysToggle
-waitfor() { local i; for i in $(seq 1 30); do eval "$1" && return 0; sleep 0.1; done; fail "$2"; }
+waitfor() {
+  for _ in $(seq 1 30); do
+    eval "$1" && return 0
+    sleep 0.1
+  done
+  fail "$2"
+}
 waitfor '[[ $($D ipc bar sys | jq -r ".open and (.info.disks | any(.mount == \"/\")) and (.info.rx != null)") == true ]]' \
   "overview missing disks or net rate: $($D ipc bar sys | jq -c '{open, disks: (.info.disks | length), rx: .info.rx}')"
 [[ $($D ipc bar sys | jq '.info.load | length') == 3 ]] || fail "overview has no load average"
 $D shot .dev/t2-sys.png
-$D ipc bar sysToggle; sleep 0.3
+$D ipc bar sysToggle
+sleep 0.3
 [[ $($D ipc bar sys | jq .open) == false ]] || fail "overview did not close"
 
 # Review Focus 3: a 200-char title must not reach the right-hand segments.
 long=$(printf 'very-long-window-title-%.0s' {1..9})
-nested setsid kitty --class t2long --title "$long" -e sleep 30 >/dev/null 2>&1 &
-for _ in $(seq 1 40); do [[ $($D ipc bar titleText) == *very-long* ]] && break; sleep 0.25; done
+nested setsid kitty --class t2long --title "$long" -e sleep 30 > /dev/null 2>&1 &
+for _ in $(seq 1 40); do
+  [[ $($D ipc bar titleText) == *very-long* ]] && break
+  sleep 0.25
+done
 [[ $($D ipc bar titleText) == *very-long* ]] || fail "title did not update to the long window"
 read -r tr rl < <($D ipc bar layout | jq -r '"\(.titleRight) \(.rightLeft)"')
-(( tr <= rl )) || fail "title right edge $tr overlaps right group at $rl"
+((tr <= rl)) || fail "title right edge $tr overlaps right group at $rl"
 # Kill by pid: a polite close makes kitty ask "are you sure?" while sleep runs.
 kpid=$(nested hyprctl clients -j | jq -r '.[] | select(.class == "t2long") | .pid')
 [[ -n $kpid ]] && kill "$kpid"
 
 # Titles are plain text: "<b>aaaa</b>" is 11 characters wide like "aaaaaaaaaaa", not 4 bold ones.
-titlewidth() { local want=$1 i; for i in $(seq 1 40); do [[ $($D ipc bar titleText) == "$want" ]] && break; sleep 0.25; done
-  [[ $($D ipc bar titleText) == "$want" ]] || fail "title did not become '$want'"; $D ipc bar layout | jq .titleTextWidth; }
-nested setsid kitty --class t2plain --title "aaaaaaaaaaa" -e sleep 30 >/dev/null 2>&1 &
+titlewidth() {
+  local want=$1
+  for _ in $(seq 1 40); do
+    [[ $($D ipc bar titleText) == "$want" ]] && break
+    sleep 0.25
+  done
+  [[ $($D ipc bar titleText) == "$want" ]] || fail "title did not become '$want'"
+  $D ipc bar layout | jq .titleTextWidth
+}
+nested setsid kitty --class t2plain --title "aaaaaaaaaaa" -e sleep 30 > /dev/null 2>&1 &
 w1=$(titlewidth "aaaaaaaaaaa")
-nested setsid kitty --class t2markup --title "<b>aaaa</b>" -e sleep 30 >/dev/null 2>&1 &
+nested setsid kitty --class t2markup --title "<b>aaaa</b>" -e sleep 30 > /dev/null 2>&1 &
 w2=$(titlewidth "<b>aaaa</b>")
-for c in t2plain t2markup; do kpid=$(nested hyprctl clients -j | jq -r --arg c $c '.[] | select(.class == $c) | .pid'); [[ -n $kpid ]] && kill "$kpid"; done
-(( w2 >= w1 - 2 )) || fail "title '<b>aaaa</b>' rendered as markup: width $w2 vs $w1 for 11 plain chars"
+for c in t2plain t2markup; do
+  kpid=$(nested hyprctl clients -j | jq -r --arg c $c '.[] | select(.class == $c) | .pid')
+  [[ -n $kpid ]] && kill "$kpid"
+done
+((w2 >= w1 - 2)) || fail "title '<b>aaaa</b>' rendered as markup: width $w2 vs $w1 for 11 plain chars"
 echo "PASS t2-bar"

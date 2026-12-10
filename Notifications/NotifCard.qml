@@ -1,5 +1,5 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import Quickshell
 import Quickshell.Services.Notifications
 import qs.Theme
 import qs.Services
@@ -43,7 +43,7 @@ HBox {
     card.done();
   }
 
-  title: [n?.appName?.toLowerCase(), Notifs.time(n) || "now"].filter(Boolean).join(" · ")
+  title: [n?.appName.toLowerCase(), Notifs.time(n) || "now"].filter(Boolean).join(" · ")
   accent: Notifs.critical(n) ? Theme.red : Theme.aqua
 
   Row {
@@ -76,7 +76,7 @@ HBox {
         color: Theme.fg
         linkColor: Theme.aqua
         // Summary is plain text; the body keeps b/i/u/br and http(s) links only (see Helpers/Markup.js).
-        text: `<font color="${Theme.aqua}">${Markup.escape(card.n?.summary)}</font>` + (card.n?.body ? " " + Markup.body(card.n.body) : "")
+        text: `<font color="${Theme.aqua}">${Markup.escapeHtml(card.n?.summary)}</font>` + (card.n?.body ? " " + Markup.body(card.n.body) : "")
         onLinkActivated: link => Qt.openUrlExternally(link)
         MouseArea {
           anchors.fill: parent

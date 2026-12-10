@@ -7,10 +7,11 @@ eq("spark empty", F.spark([]), "");
 // Eighth-block precision: each 5% volume step changes a 10-cell meter (35/40/45% used to look alike).
 eq("meter 62% of 10", F.meter(0.62, 10), { on: "██████▎", off: "░░░" });
 eq("meter 35%", F.meter(0.35, 10), { on: "███▌", off: "░░░░░░" });
-eq("meter 40%", F.meter(0.40, 10), { on: "████", off: "░░░░░░" });
+eq("meter 40%", F.meter(0.4, 10), { on: "████", off: "░░░░░░" });
 eq("meter 45%", F.meter(0.45, 10), { on: "████▌", off: "░░░░░" });
 for (let v = 0; v < 100; v += 5)
-  if (JSON.stringify(F.meter(v / 100, 10)) === JSON.stringify(F.meter((v + 5) / 100, 10))) eq(`meter ${v}% vs ${v + 5}% differ`, true, false);
+  if (JSON.stringify(F.meter(v / 100, 10)) === JSON.stringify(F.meter((v + 5) / 100, 10)))
+    eq(`meter ${v}% vs ${v + 5}% differ`, true, false);
 eq("meter clamps above 1", F.meter(1.3, 10), { on: "██████████", off: "" });
 eq("meter clamps below 0", F.meter(-1, 4), { on: "", off: "░░░░" });
 eq("elide short", F.elide("kitty", 10), "kitty");
@@ -46,4 +47,3 @@ eq("dayOfYear", F.dayOfYear(new Date(2026, 11, 7)), 341);
 }
 
 done("fmt.test");
-

@@ -8,8 +8,12 @@ const P = loadQmlJs("../Helpers/CalcParse.js");
 const now = new Date();
 const day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 const dayMs = 86400000;
-const nextXmas = new Date(now.getFullYear(), 11, 25) < day0 ? new Date(now.getFullYear() + 1, 11, 25) : new Date(now.getFullYear(), 11, 25);
-const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const nextXmas =
+  new Date(now.getFullYear(), 11, 25) < day0
+    ? new Date(now.getFullYear() + 1, 11, 25)
+    : new Date(now.getFullYear(), 11, 25);
+const iso = d =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const untilXmas = String(Math.round((nextXmas - day0) / dayMs));
 const since2026 = String(Math.round((day0 - new Date(2026, 0, 1)) / dayMs));
 const plus90 = iso(new Date(day0.getFullYear(), day0.getMonth(), day0.getDate() + 90));
@@ -55,7 +59,12 @@ const cases = [
   ["1 gb to mib", "qalc", "953.6743164 MiB"],
   ["1 acre to m2", "qalc", "4046.856422 m²"],
   // must stay out of app search
-  ["firefox", null], ["7zip", null], ["2048", null], ["steam", null], ["code", null], ["5 +", null],
+  ["firefox", null],
+  ["7zip", null],
+  ["2048", null],
+  ["steam", null],
+  ["code", null],
+  ["5 +", null],
   ["foo bar 2 baz", "qalc", "REJECT"],
 ];
 
@@ -65,22 +74,44 @@ const rows = cases.map(([input, kind, want]) => {
   if (r && r.kind === "qalc") qalcExprs.push(r.expr);
   return { input, kind, want, r };
 });
-const sentinel = (i) => `"@@END${i}"`;
-const out = execFileSync("qalc", ["-t", "-s", "color 0", "-f", "-"], { input: qalcExprs.map((e, i) => e + "\n" + sentinel(i)).join("\n") + "\n" }).toString();
+const sentinel = i => `"@@END${i}"`;
+const out = execFileSync("qalc", ["-t", "-s", "color 0", "-f", "-"], {
+  input: qalcExprs.map((e, i) => e + "\n" + sentinel(i)).join("\n") + "\n",
+}).toString();
 const answers = {};
-let buf = [], idx = 0;
+let buf = [],
+  idx = 0;
 for (const line of out.split("\n")) {
-  if (line === sentinel(idx)) { answers[qalcExprs[idx]] = buf.join(" | "); buf = []; idx++; } else if (line.trim()) buf.push(line.trim());
+  if (line === sentinel(idx)) {
+    answers[qalcExprs[idx]] = buf.join(" | ");
+    buf = [];
+    idx++;
+  } else if (line.trim()) buf.push(line.trim());
 }
 
 let fail = 0;
-for (const [raw, want] of [["22.22222222 °C", "22.222222 °C"], ["€91.2659", "€91.27"], ["3.106855961 mi", "3.106856 mi"], ["1.844674407E19", "1.844674407E19"], ["0xFF", "0xFF"], ["51", "51"], ["−40 °F", "−40 °F"], ["$30122.93", "$30122.93"], ["0.3333333333", "0.333333"], ["128.74752 km/h", "128.74752 km/h"], ["¥159.5418", "¥159.54"]]) {
-  const got = P.tidyResult(raw); const ok = got === want; if (!ok) fail++;
+for (const [raw, want] of [
+  ["22.22222222 °C", "22.222222 °C"],
+  ["€91.2659", "€91.27"],
+  ["3.106855961 mi", "3.106856 mi"],
+  ["1.844674407E19", "1.844674407E19"],
+  ["0xFF", "0xFF"],
+  ["51", "51"],
+  ["−40 °F", "−40 °F"],
+  ["$30122.93", "$30122.93"],
+  ["0.3333333333", "0.333333"],
+  ["128.74752 km/h", "128.74752 km/h"],
+  ["¥159.5418", "¥159.54"],
+]) {
+  const got = P.tidyResult(raw);
+  const ok = got === want;
+  if (!ok) fail++;
   console.log(`${ok ? "ok  " : "FAIL"} tidy ${raw.padEnd(21)} -> ${got}`);
 }
 for (const { input, kind, want, r } of rows) {
   const gotKind = r ? r.kind : null;
-  let ok = gotKind === kind, detail = r ? JSON.stringify(r) : "null";
+  let ok = gotKind === kind,
+    detail = r ? JSON.stringify(r) : "null";
   if (ok && gotKind === "qalc") {
     const ans = answers[r.expr];
     const accepted = P.acceptQalc(input, r.expr, ans);
@@ -94,9 +125,18 @@ for (const { input, kind, want, r } of rows) {
 {
   const T = ["USD", "EUR", "JPY", "GBP"];
   const exprs = q => (P.parseAll ? P.parseAll(q, now, T) : []).map(r => r.expr);
-  const check = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) fail++;
-    console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`); };
-  check("100 usd fans out to the other currencies", exprs("100 usd"), ["100 USD to -EUR", "100 USD to -JPY", "100 USD to -GBP"]);
+  const check = (name, got, want) => {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) fail++;
+    console.log(
+      `${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`}`,
+    );
+  };
+  check("100 usd fans out to the other currencies", exprs("100 usd"), [
+    "100 USD to -EUR",
+    "100 USD to -JPY",
+    "100 USD to -GBP",
+  ]);
   check("¥5000 fans out from JPY", exprs("¥5000"), ["5000 JPY to -USD", "5000 JPY to -EUR", "5000 JPY to -GBP"]);
   check("100 dollars", exprs("100 dollars")[0], "100 USD to -EUR");
   check("10 km to miles", exprs("10 km"), ["10 km to -mi"]);
@@ -111,5 +151,8 @@ for (const { input, kind, want, r } of rows) {
   if (!ok) fail++;
   console.log(`${ok ? "ok  " : "FAIL"} money with an ISO code rounds to cents: ${P.tidyResult("CNY 666.5716")}`);
 }
-if (fail) { console.log(`calcparse.test: ${fail} failed`); process.exit(1); }
+if (fail) {
+  console.log(`calcparse.test: ${fail} failed`);
+  process.exit(1);
+}
 done("calcparse.test");

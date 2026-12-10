@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import qs.Theme
 import qs.Services
@@ -13,13 +14,14 @@ Seg {
   Repeater {
     model: Ai.providers.filter(p => p.ok)
     delegate: Row {
+      id: provider
       required property var modelData
       required property int index
-      T { text: (index > 0 ? " " : "") + (Ai.labels[modelData.id] ?? modelData.id); color: Theme.purple }
+      T { text: (provider.index > 0 ? " " : "") + (Ai.labels[provider.modelData.id] ?? provider.modelData.id); color: Theme.purple }
       T {
-        text: " " + modelData.pct
-        color: modelData.className === "high" || modelData.className === "critical" ? Theme.red
-             : modelData.className === "medium" ? Theme.yellow : Theme.fg
+        text: " " + provider.modelData.pct
+        color: provider.modelData.className === "high" || provider.modelData.className === "critical" ? Theme.red
+             : provider.modelData.className === "medium" ? Theme.yellow : Theme.fg
       }
     }
   }

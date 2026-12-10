@@ -3,3 +3,5 @@ docs/superpowers/
 .dev/
 .superpowers/
 __pycache__/
+# Written by Quickshell for qmlls when present; points at this machine's runtime dir.
+.qmlls.ini

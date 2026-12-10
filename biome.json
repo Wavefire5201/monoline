@@ -1,0 +1,23 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+    "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+    "javascript": { "formatter": { "quoteStyle": "double", "arrowParentheses": "asNeeded" } },
+    "linter": {
+        "rules": {
+            "preset": "recommended",
+            "style": { "useConst": "off", "useTemplate": "off" },
+            "suspicious": { "noVar": "off", "noAssignInExpressions": "off" },
+            "complexity": { "useArrowFunction": "off" }
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["**/.dev/lint/js/**"],
+            "linter": {
+                "rules": {
+                    "correctness": { "noUnusedVariables": "off", "noInnerDeclarations": "off" }
+                }
+            }
+        }
+    ]
+}

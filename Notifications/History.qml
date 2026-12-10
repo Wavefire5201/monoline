@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -70,7 +71,7 @@ PanelWindow {
       ListView {
         id: lv
         width: parent.width
-        height: Math.min(contentHeight, (root.screen?.height ?? 1440) * 0.7)
+        height: Math.min(contentHeight, (root.screen?.height ?? 1440) * 0.7) // qmllint disable redundant-optional-chaining
         visible: count > 0
         clip: true
         spacing: Theme.px(12)
