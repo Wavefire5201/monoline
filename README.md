@@ -39,8 +39,9 @@ process that uses about 45 MB of RAM when idle.
 <img src="docs/screenshots/osd.png" alt="volume OSD" width="260">
 </p>
 
-- **Notifications:** a daemon, toasts with their actions as `[r] reply`-style buttons, and a history
-  with clear and do-not-disturb.
+- **Notifications:** a daemon, toasts that slide in with their actions as buttons, and a history
+  (Super+N) you can drive from the keyboard: ↑↓ or j/k pick a card, its letters run its actions
+  (`[r] reply`), `d` dismisses it, Enter opens it, `c` clears everything, `n` toggles do-not-disturb.
 - **OSD:** shows volume and mic level whenever the default sink or source changes, whatever changed it,
   and the backlight level after a `brightness step`.
 

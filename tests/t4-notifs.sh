@@ -76,6 +76,47 @@ n toggleHistory
 [[ $(n historyOpen) == false ]] || fail "history did not close"
 [[ $(n toastsVisible) == true ]] || fail "toasts did not come back after history closed"
 
+# Toasts take no keyboard focus, so their actions are plain labels, not [key] hints.
+# (notify-send waits while a notification with actions is open.)
+$D dbus notify-send -t 0 -A r=reply labels "actions as words" > /dev/null &
+waitfor '[[ $(toasts) == *labels* ]]' "labels toast never showed"
+[[ $($D ipc debug toastActions) == "reply  dismiss" ]] || fail "toast actions: '$($D ipc debug toastActions)'"
+n clear
+
+# History keys: the newest card is selected and only it shows its [key] hints; j/k move; its action
+# letters run its actions; d dismisses it.
+hs() { $D ipc debug history; }
+$D dbus notify-send -t 0 aaa "oldest"
+$D dbus notify-send -t 0 -w -A r=reply bbb "middle" > "$out" &
+ns=$!
+waitfor '[[ $(n count) == 2 ]]' "second notification missing"
+$D dbus notify-send -t 0 ccc "newest"
+waitfor '[[ $(n count) == 3 ]]' "third notification missing"
+n toggleHistory
+waitfor '[[ $(hs | jq -c "[.sel, .hinted]") == "[0,[0]]" ]]' "history selection at open: $(hs)"
+$D type j
+waitfor '[[ $(hs | jq -c "[.sel, .hinted]") == "[1,[1]]" ]]' "j did not select the next card: $(hs)"
+$D type r
+wait $ns || true
+[[ $(cat "$out") == r ]] || fail "r on the selected card printed '$(cat "$out")'"
+waitfor '[[ $(n count) == 2 ]]' "acted-on card still in history: $(n count)"
+$D type d
+waitfor '[[ $(hs | jq -c .summaries) == '"'"'["ccc"]'"'"' ]]' "d dismissed the wrong card: $(hs)"
+$D type k
+waitfor '[[ $(hs | jq .sel) == 0 ]]' "k did not move up: $(hs)"
+
+# Clear from the panel: the cards leave one after another, and the window keeps its size the whole
+# time (it used to shrink in one jump and slide).
+for i in 1 2 3; do $D dbus notify-send -t 0 "more $i" "x"; done
+waitfor '[[ $(n count) == 4 ]]' "count before clear: $(n count)"
+lh() { nested hyprctl layers -j | jq '[.. | objects | select(.namespace? == "monoline-history") | .h] | first'; }
+h0=$(lh)
+$D type c
+[[ $(n count) -gt 0 ]] || fail "clear removed everything at once, with no animation"
+waitfor '[[ $(n count) == 0 ]]' "clear left $(n count)"
+[[ $(lh) == "$h0" ]] || fail "history window changed height on clear: $h0 → $(lh)"
+n toggleHistory
+
 # Cap at 50, then clear.
 for i in $(seq 1 52); do $D dbus notify-send -t 1 "bulk $i" "x"; done
 waitfor '[[ $(n count) == 50 ]]' "history not capped at 50 (count $(n count))"

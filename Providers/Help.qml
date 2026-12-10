@@ -64,7 +64,7 @@ Scope {
     ["help:bar", "", "bat: laptop battery", "", "+ while charging; red under 15%. Hidden without one."],
     ["help:bar", "", "bt: only while bluetooth is on", "", "Shows the connected device and its battery. Click for the bluetooth commands."],
     ["help:bar", "", "☕ on: the screen stays awake", "", "Only while on; click to turn it off. Turn it on from the launcher (coffee)."],
-    ["help:bar", "", "notifications", "", "Click for the history: [c] clear, [n] do not disturb."],
+    ["help:bar", "", "notifications", "", "Click (or super n) for the history: ↑↓ / j k pick a card, its letters run its actions, d dismisses, ↵ opens; c clears all, n do not disturb."],
     ["help:bar", "", "clock", "", "Click for the calendar."],
     ["help:global", "", "launcher", "super space", ""],
     ["help:global", "", "clipboard", "super v", ""],

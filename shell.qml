@@ -220,6 +220,8 @@ ShellRoot {
       return JSON.stringify({ open: c?.open ?? false, visible: c?.visible ?? false, month: c?.month ?? -1, year: c?.year ?? -1 });
     }
     function calendarShift(n: int): void { bars.instances[0]?.clock.calendar.shift(n); }
+    function toastActions(): string { return toastsWin.item?.actions() ?? ""; }
+    function history(): string { return JSON.stringify(historyWin.item?.state() ?? {}); }
     function popup(): string { return bars.instances[0]?.popup ?? ""; }
     function privacyFake(apps: string): void { Privacy.mic = apps ? apps.split(",") : []; }
     function privacy(): string {

@@ -6,17 +6,24 @@ import qs.Services
 import qs.Widgets
 import "../Helpers/Markup.js" as Markup
 
-// One notification: "vesktop · 21:04" cut into the border, summary in aqua, body, then
-// "[r] reply  [d] dismiss". Clicking the body runs the default action.
+// One notification: "vesktop · 21:04" cut into the border, summary in aqua, body, then its actions
+// ("reply  dismiss"). Clicking the body runs the default action. keys: the actions read "[r] reply"
+// because keys reach this card (the selected one in history); toasts never get the keyboard.
 HBox {
   id: card
   required property Notification n
   property int maxLines: 4
+  property bool keys: false
+  property bool showActions: true
+  property bool selected: true
+  // Test hook: the actions row as shown.
+  readonly property string actionText: card.keyed.concat([{ key: "d", label: "dismiss" }]).map(k => card.keys ? `[${k.key}] ${k.label}` : k.label).join("  ")
   signal done()
 
-  // [{key, label, action}] — key is the first free letter of the label; "d" is dismiss.
+  // [{key, label, action}] — key is the first free letter of the label; "d" is dismiss, and history
+  // keeps j/k (move), c (clear) and n (dnd) for itself.
   readonly property var keyed: {
-    const used = new Set(["d"]);
+    const used = new Set(["d", "j", "k", "c", "n"]);
     const out = [];
     for (const a of n?.actions ?? []) {
       if (a.identifier === "default") continue;
@@ -44,7 +51,8 @@ HBox {
   }
 
   title: [n?.appName.toLowerCase(), Notifs.time(n) || "now"].filter(Boolean).join(" · ")
-  accent: Notifs.critical(n) ? Theme.red : Theme.aqua
+  accent: Notifs.critical(n) ? Theme.red : card.selected ? Theme.aqua : Theme.line2
+  titleColor: Notifs.critical(n) ? Theme.red : card.selected ? Theme.aqua : Theme.dim
 
   Row {
     width: parent.width
@@ -90,12 +98,13 @@ HBox {
       }
 
       Row {
+        visible: card.showActions
         spacing: Theme.px(14)
         Repeater {
           model: card.keyed.concat([{ key: "d", label: "dismiss" }])
           delegate: T {
             required property var modelData
-            text: `[${modelData.key}] ${modelData.label}`
+            text: card.keys ? `[${modelData.key}] ${modelData.label}` : modelData.label
             color: hover.containsMouse ? Theme.fg : Theme.dim
             MouseArea {
               id: hover
