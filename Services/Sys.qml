@@ -12,6 +12,16 @@ Singleton {
   property real cpu: 0          // 0–100
   property var cpuHistory: []   // last 5 samples, oldest first
   property real mem: 0          // 0–100 (MemTotal - MemAvailable)
+  property var memHistory: []   // last 5 samples, oldest first
+  property real swap: -1        // 0–100, or -1 with no swap
+
+  // Bar extras (gpu, temperature, network): sampled while extras > 0, without the overview's disk scan.
+  property int extras: 0
+  property var cpuTemp: null
+  property var gpu: null        // {busy, vramUsed, vramTotal, temp}
+  property var rx: null         // bytes/s on the default interface
+  property var tx: null
+  property var _barNet: null
 
   property var _prev: null
   property var cpuLong: []      // last 30 samples (1 min), for the overview
@@ -21,14 +31,33 @@ Singleton {
   property var _net: null
   onDetailChanged: if (detail > 0 && !probe.running) probe.running = true
 
-  function sampleDetail(text: string): void {
-    const part = text.split("@@\n");
+  function sensorsOf(text: string): var {
     const sensors = {};
-    for (const l of (part[5] ?? "").split("\n")) {
+    for (const l of text.split("\n")) {
       const f = l.trim().split(/\s+/);
       if ((f[0] === "cpu" || f[0] === "gpu") && sensors[f[0]] === undefined && f[1]) sensors[f[0]] = Number(f[1]) / 1000;
       else if (f[0] === "busy" && !sensors.busy) sensors.busy = { busy: Number(f[1]), vramUsed: Number(f[2]), vramTotal: Number(f[3]) };
     }
+    return sensors;
+  }
+
+  function sampleExtras(text: string): void {
+    const part = text.split("@@\n");
+    const sensors = root.sensorsOf(part[2] ?? "");
+    root.cpuTemp = sensors.cpu ?? null;
+    root.gpu = sensors.busy ? Object.assign({ temp: sensors.gpu ?? null }, sensors.busy) : null;
+    const iface = SysInfo.defaultIface(part[1] ?? "");
+    const c = SysInfo.net(part[0] ?? "", iface);
+    const now = c ? { rx: c.rx, tx: c.tx, t: Date.now() } : null;
+    const r = now && root._barNet && root._barNet.iface === iface ? SysInfo.rate(root._barNet, now) : null;
+    root._barNet = now ? Object.assign({ iface }, now) : null;
+    root.rx = r ? r.rx : null;
+    root.tx = r ? r.tx : null;
+  }
+
+  function sampleDetail(text: string): void {
+    const part = text.split("@@\n");
+    const sensors = root.sensorsOf(part[5] ?? "");
     const iface = SysInfo.defaultIface(part[3] ?? "");
     const c = SysInfo.net(part[2] ?? "", iface);
     const now = c ? { rx: c.rx, tx: c.tx, t: Date.now() } : null;
@@ -51,11 +80,8 @@ Singleton {
   property int threads: 0
 
   Timer { id: again; interval: 1000; onTriggered: if (!probe.running) probe.running = true }
-  Process {
-    id: probe
-    command: ["sh", "-c", `
-      cat /proc/loadavg; echo @@; cat /proc/meminfo; echo @@; cat /proc/net/dev; echo @@
-      ip route show default; echo @@; cat /proc/uptime; echo @@
+  // CPU and GPU temperatures and GPU load, one "cpu|gpu|busy ..." line each.
+  readonly property string sensorsSh: `
       for d in /sys/class/hwmon/hwmon*; do
         case $(cat "$d/name") in
           coretemp|k10temp|zenpower) echo "cpu $(cat "$d/temp1_input")" ;;
@@ -64,7 +90,18 @@ Singleton {
       done
       for c in /sys/class/drm/card*/device; do
         [ -r "$c/gpu_busy_percent" ] && echo "busy $(cat "$c/gpu_busy_percent") $(cat "$c/mem_info_vram_used") $(cat "$c/mem_info_vram_total")" && break
-      done; echo @@
+      done`
+  Process {
+    id: extrasProbe
+    command: ["sh", "-c", `cat /proc/net/dev; echo @@; ip route show default; echo @@; ${root.sensorsSh}`]
+    stdout: StdioCollector { onStreamFinished: root.sampleExtras(text) }
+  }
+  Process {
+    id: probe
+    command: ["sh", "-c", `
+      cat /proc/loadavg; echo @@; cat /proc/meminfo; echo @@; cat /proc/net/dev; echo @@
+      ip route show default; echo @@; cat /proc/uptime; echo @@
+      ${root.sensorsSh}; echo @@
       timeout 2 df -l -B1 --output=source,fstype,size,used,target -x tmpfs -x devtmpfs -x efivarfs -x overlay -x squashfs 2>/dev/null; echo @@
       ip -br -4 addr`]
     stdout: StdioCollector { onStreamFinished: root.sampleDetail(text) }
@@ -88,7 +125,11 @@ Singleton {
 
   function sampleMem(text: string): void {
     const m = SysInfo.mem(text);
-    if (m.total > 0) root.mem = 100 * m.used / m.total;
+    if (m.total > 0) {
+      root.mem = 100 * m.used / m.total;
+      root.memHistory = root.memHistory.concat([root.mem]).slice(-5);
+    }
+    root.swap = m.swapTotal > 0 ? 100 * m.swapUsed / m.swapTotal : -1;
   }
 
   FileView { id: stat; path: "/proc/stat"; onLoaded: root.sampleCpu(text()) }
@@ -102,6 +143,7 @@ Singleton {
     onTriggered: {
       stat.reload(); meminfo.reload();
       if (root.detail > 0 && !probe.running) probe.running = true;
+      if (root.extras > 0 && !extrasProbe.running) extrasProbe.running = true;
     }
   }
 }

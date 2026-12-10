@@ -58,6 +58,12 @@ Scope {
                  { title: "move earlier", key: "^⇧k", keep: true, run: () => Settings.moveSegment(n, -1) },
                  { title: "move later", key: "^⇧j", keep: true, run: () => Settings.moveSegment(n, 1) },
                  ...["left", "center", "right"].filter(s => s !== side).map(s => ({ title: `to ${s}`, keep: true, run: () => Settings.setSegment(n, true, s) })),
+                 // Its options ("cpu graph: on"); Enter flips one.
+                 ...Object.keys(Settings.segmentDefaults[n] ?? {}).map(k => {
+                   const v = Settings.segmentOption(n, k);
+                   return { title: `${k.replace(/([A-Z])/g, " $1").toLowerCase()}: ${v ? "on" : "off"}`, keep: true,
+                            run: () => Settings.setSegmentOption(n, k, !v) };
+                 }),
                ] };
     });
     case "power": {

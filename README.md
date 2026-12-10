@@ -186,6 +186,7 @@ There are three ways to change settings. All of them apply at once, with no rest
 | `barLeft` | `["workspaces","media"]` | segment names, in order |
 | `barCenter` | `["title"]` | |
 | `barRight` | `["tray","privacy","ai","sys","network","battery","bt","volume","coffee","notif","clock"]` | |
+| `segmentOptions` | `{}` | per segment, e.g. `{"sys": {"gpu": true, "cpuGraph": false}}`; sys has `cpu`, `cpuGraph`, `mem`, `memGraph`, `gpu`, `temp`, `swap`, `net` (also in the bar menu: `^l` on a segment) |
 | `barOpacity` | `0.85` | `0.3`–`1` |
 | `currencies` | `["USD","EUR","JPY","GBP","CNY"]` | what "100 usd" converts to |
 | `coffee` | `false` | keep the screen awake |

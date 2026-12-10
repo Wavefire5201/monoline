@@ -118,6 +118,8 @@ ShellRoot {
     target: "settings"
     function setFont(family: string): void { Settings.setFont(family); }
     function getFont(): string { return Settings.font; }
+    // Per-segment option, e.g. `setSegmentOption sys gpu true` (see segmentDefaults in Settings).
+    function setSegmentOption(seg: string, key: string, on: bool): bool { return Settings.setSegmentOption(seg, key, on); }
     function listFonts(): string { return Fonts.families().join("\n"); }
     function activeFamily(): string { return Theme.font; }
     function setLauncherLook(look: string): void { Settings.setLauncherLook(look); }
@@ -220,6 +222,7 @@ ShellRoot {
     function dropAt(name: string, x: int): string { const d = bars.instances[0]?.dropAt(name, x); return JSON.stringify(d ? { side: d.side, index: d.index } : null); }
     function dragTo(name: string, x: int): void { bars.instances[0]?.place(name, x); }
     function segX(name: string): int { const s = bars.instances[0]?.segs[name]; return s ? Math.round(s.mapToItem(null, s.width / 2, 0).x) : -1; }
+    function sysText(): string { return bars.instances[0]?.sys?.text ?? ""; }
     function sys(): string { return JSON.stringify({ open: bars.instances[0]?.sys.overview.open ?? false, info: Sys.info, rows: bars.instances[0]?.sys.overview.rows.length ?? 0 }); }
   }
 }

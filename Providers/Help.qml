@@ -58,7 +58,7 @@ Scope {
     ["help:bar", "", "tray (dots)", "", "Hover or click to open; click again to unpin."],
     ["help:bar", "", "● mic / cam / scr: an app records or captures", "", "Hover for which."],
     ["help:bar", "", "AI usage: cl claude · cx codex · cx² codex 2 · ag antigravity · go opencode", "", "Percent of the current limit; yellow medium, red high. Hover for each limit, its reset and pace; click to refresh."],
-    ["help:bar", "", "cpu / mem: system overview", "", "Hover for load, gpu, memory, swap, every disk and the network; click pins it."],
+    ["help:bar", "", "cpu / mem: system overview", "", "Hover for load, gpu, memory, swap, every disk and the network; click pins it. Add gpu, temp, swap or net, or drop a graph: bar menu, ^l on sys."],
     ["help:bar", "", "volume", "", "Scroll to change, click to mute."],
     ["help:bar", "", "wifi name and signal, or offline", "", "Hidden on a wired connection."],
     ["help:bar", "", "bat: laptop battery", "", "+ while charging; red under 15%. Hidden without one."],

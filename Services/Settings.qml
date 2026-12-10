@@ -29,6 +29,7 @@ Singleton {
   property alias barLeft: adapter.barLeft
   property alias barCenter: adapter.barCenter
   property alias barRight: adapter.barRight
+  property alias segmentOptions: adapter.segmentOptions
   property alias launchPrefix: adapter.launchPrefix
   property alias clipboardKeepDays: adapter.clipboardKeepDays
   property alias lockScreen: adapter.lockScreen
@@ -52,6 +53,22 @@ Singleton {
     root.barLeft = lists.left; root.barCenter = lists.center; root.barRight = lists.right;
     return true;
   }
+  // Per-segment options and their defaults; only options that differ from the default are stored.
+  readonly property var segmentDefaults: ({
+    sys: { cpu: true, cpuGraph: true, mem: true, memGraph: false, gpu: false, temp: false, swap: false, net: false },
+  })
+  function segmentOption(seg: string, key: string): bool {
+    return root.segmentOptions?.[seg]?.[key] ?? root.segmentDefaults[seg]?.[key] ?? false;
+  }
+  function setSegmentOption(seg: string, key: string, on: bool): bool {
+    if (!(key in (root.segmentDefaults[seg] ?? {}))) { console.warn(`bar segment "${seg}" has no option "${key}"`); return false; }
+    const all = Object.assign({}, root.segmentOptions ?? {}), mine = Object.assign({}, all[seg] ?? {});
+    if (on === root.segmentDefaults[seg][key]) delete mine[key]; else mine[key] = on;
+    if (Object.keys(mine).length) all[seg] = mine; else delete all[seg];
+    root.segmentOptions = all;
+    return true;
+  }
+
   // Put a segment at `index` of `side`'s list (dragging it on the bar), taking it out of wherever it was.
   function placeSegment(name: string, side: string, index: int): bool {
     if (!root.segmentNames.includes(name) || !["left", "center", "right"].includes(side)) {
@@ -144,6 +161,7 @@ Singleton {
       property var barLeft: ["workspaces", "media"]
       property var barCenter: ["title"]
       property var barRight: ["tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
+      property var segmentOptions: ({})
       // Runs apps as PREFIX entry.desktop[:action], e.g. ["app2unit", "--"] or ["uwsm", "app", "--"];
       // empty runs the entry's Exec directly.
       property var launchPrefix: []
