@@ -189,7 +189,7 @@ Scope {
         title: `image ${x.image.w}×${x.image.h}`,
         sub: `${x.image.fmt} · ${x.image.size}`,
         preview: { kind: "image", title: `image ${x.image.w}×${x.image.h}`, sub: `${x.image.fmt} · ${x.image.size}`,
-                   image: d?.full ?? thumb, imageW: x.image.w, imageH: x.image.h,
+                   image: d?.full || thumb, imageW: x.image.w, imageH: x.image.h,
                    rows: root.rows(x, [["type", `image (${x.image.fmt})`], ["dimensions", `${x.image.w}×${x.image.h}`], ["size", x.image.size]]) },
         run: paste.run,
         actions: [paste, copy].concat(Tools.has("satty") ? [
@@ -271,12 +271,19 @@ Scope {
     property bool isImage
     stdout: StdioCollector {
       onStreamFinished: {
+        // An image's output names its own entry ("<id> <path>"): a decode cut short by a new selection
+        // says nothing, so it can't land on the next entry, and a failed one is simply tried again.
+        let id = detailProc.entry, val = { text };
+        if (detailProc.isImage) {
+          const m = text.trim().match(/^(\S+) (.+)$/);
+          if (!m) return;
+          id = m[1];
+          val = { full: "file://" + m[2] };
+        }
         const d = Object.assign({}, root.details);
-        d[detailProc.entry] = detailProc.isImage
-          ? { full: text.trim() === "ok" ? `file://${root.thumbDir}/${detailProc.entry}.full.png` : "" }
-          : { text };
+        d[id] = val;
         root.details = d;
-        root.stale(detailProc.entry);
+        root.stale(id);
         root.changed();
       }
     }
@@ -312,7 +319,7 @@ Scope {
   }
   function remove(x): void {
     root.forget([x.id]);
-    Quickshell.execDetached(["rm", "-f", `${root.thumbDir}/${x.id}.png`, `${root.thumbDir}/${x.id}.full.png`]);
+    Quickshell.execDetached(["sh", "-c", 'rm -f "$1/$2.png" "$1/$2".full.*', "sh", root.thumbDir, x.id]);
     root.write(["delete", x.id]);
   }
   function removeFrom(app: string): void {

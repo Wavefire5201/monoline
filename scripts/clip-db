@@ -9,7 +9,7 @@
   clip-db delete-app CLASS   delete everything copied from an app
   clip-db pin|unpin ID       pin to the top / unpin
   clip-db thumbs DIR ID...   PNG thumbnails (DIR/ID.png, 480x270 at most); prints the ids that have one
-  clip-db full DIR ID        the whole image as DIR/ID.full.png; prints ok
+  clip-db full DIR ID        the whole image as a file Qt reads (DIR/ID.full.<ext>); prints "ID PATH"
 
 The shell reads the database directly with sqlite3. Every change rewrites clipboard.stamp, which it watches.
 """
@@ -236,8 +236,8 @@ def cmd_init(args):
         ids = {str(r[0]) for r in db.execute("SELECT id FROM clips WHERE mime LIKE 'image/%'")}
     if args:  # thumbnails of entries no longer stored go: they may be private screenshots
         d = Path(args[0])
-        for f in d.glob("*.png") if d.is_dir() else []:
-            if f.name.split(".")[0] not in ids:
+        for f in d.iterdir() if d.is_dir() else []:  # ID.png, ID.full.<ext> and leftover ID.full.tmp
+            if f.name.split(".")[0].isdigit() and f.name.split(".")[0] not in ids:
                 f.unlink(missing_ok=True)
     touch()
     return 0
@@ -312,12 +312,30 @@ def cmd_thumbs(args):
     return 0
 
 
+# Formats Qt decodes itself (and at display size, via sourceSize): stored as they are, no conversion.
+QT_READS = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp"}
+
+
 def cmd_full(args):
-    d = Path(args[0])
+    """Writes the entry as a file the preview can load and prints "<id> <path>"."""
+    d, cid = Path(args[0]), args[1]
     d.mkdir(parents=True, exist_ok=True)
     with connect() as db:
-        if magick(db, args[1], d / f"{args[1]}.full.png"):
-            print("ok")
+        row = db.execute("SELECT mime, data FROM clips WHERE id = ?", (cid,)).fetchone()
+        if not row:
+            return 1
+        ext = QT_READS.get(row[0])
+        if ext:
+            out = d / f"{cid}.full.{ext}"
+            if not (out.exists() and out.stat().st_size):
+                tmp = d / f"{cid}.full.tmp"
+                tmp.write_bytes(row[1])
+                tmp.replace(out)
+        else:
+            out = d / f"{cid}.full.png"
+            if not magick(db, cid, out, "-resize", "2048x2048>"):
+                return 1
+    print(cid, out, flush=True)
     return 0
 
 

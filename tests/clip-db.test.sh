@@ -45,7 +45,13 @@ magick -size 64x32 xc:'#7fbbb3' png:- | scripts/clip-store
 img=$(q "select id from clips where kind = 'image'")
 [[ $(q "select mime, preview, w, h from clips where id = $img") == "image/png|image png 64x32|64|32" ]] || fail "image row: $(q "select mime, preview, w, h from clips where id = $img")"
 [[ $(db thumbs "$T/thumbs" "$img") == "$img" && -s $T/thumbs/$img.png ]] || fail "no thumbnail"
-[[ $(db full "$T/thumbs" "$img") == ok && -s $T/thumbs/$img.full.png ]] || fail "no full image"
+# A PNG is stored as it is (Qt reads it); the output names the entry and the file.
+[[ $(db full "$T/thumbs" "$img") == "$img $T/thumbs/$img.full.png" && -s $T/thumbs/$img.full.png ]] || fail "no full image"
+# A big JPEG (a photo from Discord, say) is written as the JPEG itself, not converted.
+magick -size 3000x4000 plasma:fractal -quality 80 jpg:- | scripts/clip-store
+jpg=$(q "select id from clips where mime = 'image/jpeg'")
+[[ $(db full "$T/thumbs" "$jpg") == "$jpg $T/thumbs/$jpg.full.jpg" ]] || fail "jpeg full: $(db full "$T/thumbs" "$jpg")"
+[[ $(sha1sum < "$T/thumbs/$jpg.full.jpg") == $(db get "$jpg" | sha1sum) ]] || fail "jpeg full is not the stored bytes"
 
 # Pins stay first under newer copies; unpin puts the entry back in time order.
 db pin 2

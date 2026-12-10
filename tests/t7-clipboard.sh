@@ -78,7 +78,7 @@ pick() {
   $D type -k Return
 }
 thumbs() { fd -e png -E '*.full.png' . "$MONOLINE_CACHE_DIR/clip" 2> /dev/null | wc -l; } # row thumbnails
-fulls() { fd -g '*.full.png' . "$MONOLINE_CACHE_DIR/clip" 2> /dev/null | wc -l; }         # full decodes for the preview
+fulls() { fd -g '*.full.*' . "$MONOLINE_CACHE_DIR/clip" 2> /dev/null | wc -l; }           # full images for the preview
 magick -size 64x64 xc:'#d699b6' png:- | scripts/clip-store
 L open clip
 waitfor '[[ $(thumbs) == 2 ]]' "want 2 thumbnails, have $(thumbs)"
@@ -160,7 +160,7 @@ kpid=$(nested hyprctl clients -j | jq -r '.[] | select(.class == "t7src") | .pid
 magick -size 1200x600 xc:'#7fbbb3' png:- | scripts/clip-store
 L open clip
 waitfor '[[ $(L results | head -1) == image* ]]' "new image not on top"
-waitfor '[[ $(L previewImage) == *full.png ]]' "image preview is not the full image: $(L previewImage)"
+waitfor '[[ $(L previewImage) == *.full.png ]]' "image preview is not the full image: $(L previewImage)"
 [[ $(magick identify -format %w "$(L previewImage | sed 's|^file://||')") == 1200 ]] || fail "full preview is not 1200 px wide"
 [[ $(L actionTitles) == *edit* ]] || fail "image actions lack edit: $(L actionTitles)"
 pick edit
