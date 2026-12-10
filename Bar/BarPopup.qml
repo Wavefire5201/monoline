@@ -6,6 +6,8 @@ import qs.Widgets
 // A popup standing on the bar over a segment (system, ai usage, privacy): left edge in line with the
 // segment, bottom border on the bar's hairline. It fades and rises a few pixels as it opens. Which one
 // is open is the bar's choice (Bar.popup), so they never overlap.
+// Closing hides the content first and unmaps a couple of frames later: Hyprland fades a closing popup
+// out over ~100 ms, and that fade would otherwise show it through the next one.
 PopupWindow {
   id: root
   required property var barWindow
@@ -18,13 +20,20 @@ PopupWindow {
   readonly property bool hovered: hover.hovered
 
   onOpenChanged: {
-    if (!open) return;
+    if (!open) {
+      intro.stop();
+      box.opacity = 0;
+      unmap.restart();
+      return;
+    }
+    unmap.stop();
     anchor.rect.x = Math.round(anchorItem.mapToItem(null, 0, 0).x);
     anchor.rect.y = 1;
     intro.restart();
   }
+  Timer { id: unmap; interval: 50 }
 
-  visible: open
+  visible: open || unmap.running
   color: "transparent"
   implicitWidth: box.implicitWidth
   implicitHeight: box.implicitHeight

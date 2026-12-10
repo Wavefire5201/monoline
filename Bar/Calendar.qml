@@ -30,14 +30,18 @@ PopupWindow {
   function toggle(): void { barWindow.pin("calendar"); }
   function close(): void { barWindow.closePopup("calendar"); }
   onOpenChanged: {
-    if (!open) return;
+    // Hidden a couple of frames before it unmaps, so Hyprland's fade-out never shows under the next popup.
+    box.opacity = open ? 1 : 0;
+    if (!open) { unmap.restart(); return; }
+    unmap.stop();
     reset();
     // Right edge in line with the end of the clock text; the bottom border lies on the bar's hairline.
     anchor.rect.x = Math.round(anchorItem.mapToItem(null, anchorItem.width, 0).x) - Theme.pad;
     anchor.rect.y = 1;
   }
 
-  visible: open
+  Timer { id: unmap; interval: 50 }
+  visible: open || unmap.running
   color: "transparent"
   implicitWidth: box.implicitWidth
   implicitHeight: box.implicitHeight
