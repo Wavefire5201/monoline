@@ -11,6 +11,12 @@ repo=$PWD
   echo "install: commit or stash first; the package is built from HEAD" >&2
   exit 1
 }
+# Build first: a packaging error shows in seconds, not after the tests.
+build=${XDG_CACHE_HOME:-$HOME/.cache}/monoline-build
+rm -rf "$build"
+mkdir -p "$build"
+cp packaging/arch/PKGBUILD "$build/"
+(cd "$build" && MONOLINE_SRC=$repo makepkg -f --noconfirm)
 scripts/lint.sh
 if [[ ${1:-} == --quick ]]; then
   tests/run.sh --unit
@@ -20,14 +26,11 @@ else
   scripts/dev-nested.sh stop
 fi
 
-build=${XDG_CACHE_HOME:-$HOME/.cache}/monoline-build
-rm -rf "$build"
-mkdir -p "$build"
-cp packaging/arch/PKGBUILD "$build/"
-(cd "$build" && MONOLINE_SRC=$repo makepkg -f --noconfirm)
 sudo pacman -U --noconfirm "$build"/monoline-git-*.pkg.tar.zst
 
-# Restart on the installed copy (a no-op kill when it isn't running).
+# Restart on the installed copy. Also stops a shell started from a clone in ~/.local/share/monoline,
+# the setup before the package. A kill of an instance that isn't running does nothing.
 monoline kill 2> /dev/null || true
+qs kill -p "$HOME/.local/share/monoline" 2> /dev/null || true
 hyprctl dispatch "hl.exec_cmd('monoline')" > /dev/null
 echo "installed $(pacman -Q monoline-git) and restarted"
