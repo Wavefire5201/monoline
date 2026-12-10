@@ -4,6 +4,7 @@
 #   start            start the nested compositor (no-op if running)
 #   run [--dbus]     (re)start monoline inside it; --dbus gives it a private session bus
 #   shot FILE        screenshot the nested output
+#   pointer CMD …    move, click or drag a virtual pointer there (tests/vpointer.py)
 #   env              print the nested env (eval it to run clients inside)
 #   ipc ARGS...      qs ipc call ARGS against the dev instance
 #   dbus CMD...      run CMD on the private bus of a `run --dbus` instance
@@ -150,6 +151,11 @@ case ${1:-} in
     load_env
     wtype "$@"
     ;; # keys go to the nested compositor only
+  pointer)
+    shift
+    load_env
+    python3 "$(dirname "$0")/../tests/vpointer.py" "$@"
+    ;; # a virtual pointer on the nested compositor only
   dbus)
     shift # run a command on the private bus of a `run --dbus` instance
     qpid=$(pgrep -g "$(cat "$DEV/qs.pgid")" -x 'qs|quickshell')

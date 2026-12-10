@@ -53,7 +53,7 @@ Scope {
     ["help:glyphs", "↗", "clipboard link (page card once fetched)", "", ""],
     ["help:glyphs", "›", "action", "", ""],
     ["help:glyphs", "", "pinned clipboard entry", "pinned", "Shown on the right of the row."],
-    ["help:bar", "", "ctrl + drag a segment", "", "Moves it: the green line shows where it lands, in any of the three groups."],
+    ["help:bar", "", "drag a segment", "", "Moves it: the green line shows where it lands, in any of the three groups."],
     ["help:bar", "", "workspaces", "", "Click to switch."],
     ["help:bar", "", "tray (dots)", "", "Hover or click to open; click again to unpin."],
     ["help:bar", "", "● mic / cam / scr: an app records or captures", "", "Hover for which."],

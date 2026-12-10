@@ -42,7 +42,7 @@ PanelWindow {
   signal openHistory()
   signal openCommands(string query)
 
-  // Ctrl+drag moves a segment. The drop goes in the gap nearest the pointer: between two shown
+  // Dragging moves a segment. The drop goes in the gap nearest the pointer: between two shown
   // segments, at either end of a group (past its hidden ones too), or into an empty group at its home
   // (left edge, middle, right edge). Returns {side, index, x}: index in that side's list with the dragged segment taken out.
   property string dragging: ""
@@ -148,19 +148,28 @@ PanelWindow {
 
     Group { id: rightSide; bar: panel; names: Settings.barRight; anchors.right: parent.right }
 
-    // Over the segments, but a press without Ctrl falls through to them.
-    MouseArea {
-      anchors.fill: parent
+    // Drag a segment to move it. On the segments' parent the handler only watches a press, so a click
+    // still reaches the segment; past the drag threshold it takes the press over (the segment sees a
+    // cancel, not a click) and the drop line follows the pointer.
+    DragHandler {
+      id: mover
+      target: null
+      yAxis.enabled: false
       acceptedButtons: Qt.LeftButton
-      onPressed: m => {
-        const name = (m.modifiers & Qt.ControlModifier) ? panel.segmentAt(m.x) : "";
-        if (!name) { m.accepted = false; return; }
-        panel.dragging = name;
-        panel.drop = panel.dropAt(name, m.x);
+      cursorShape: active ? Qt.ClosedHandCursor : Qt.ArrowCursor
+      property real at: 0
+      onActiveChanged: {
+        if (active) {
+          panel.dragging = panel.segmentAt(centroid.pressPosition.x);
+          at = centroid.position.x;
+          panel.drop = panel.dragging ? panel.dropAt(panel.dragging, at) : null;
+        } else {
+          if (panel.dragging) panel.place(panel.dragging, at);
+          panel.dragging = "";
+          panel.drop = null;
+        }
       }
-      onPositionChanged: m => { if (panel.dragging) panel.drop = panel.dropAt(panel.dragging, m.x); }
-      onReleased: m => { if (panel.dragging) panel.place(panel.dragging, m.x); panel.dragging = ""; panel.drop = null; }
-      onCanceled: { panel.dragging = ""; panel.drop = null; }
+      onCentroidChanged: if (active && panel.dragging) { at = centroid.position.x; panel.drop = panel.dropAt(panel.dragging, at); }
     }
     Rectangle {
       visible: !!panel.drop

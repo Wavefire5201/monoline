@@ -114,7 +114,7 @@ for c in t2plain t2markup; do
   [[ -n $kpid ]] && kill "$kpid"
 done
 ((w2 >= w1 - 2)) || fail "title '<b>aaaa</b>' rendered as markup: width $w2 vs $w1 for 11 plain chars"
-# Ctrl+drag reorders: a drop lands in the gap nearest the pointer, in any group.
+# Dragging reorders: a drop lands in the gap nearest the pointer, in any group.
 cfg() { jq -c ".$1" "$MONOLINE_CONFIG_DIR/settings.json"; }
 [[ $($D ipc debug dropAt clock 0) == '{"side":"left","index":0}' ]] || fail "drop at x=0: $($D ipc debug dropAt clock 0)"
 $D ipc debug dragTo clock 0
@@ -129,5 +129,19 @@ x=$($D ipc debug segX tray)
 [[ $($D ipc debug dropAt clock $((x - 1))) == '{"side":"right","index":0}' ]] || fail "drop before tray: $($D ipc debug dropAt clock $((x - 1)))"
 after=$($D ipc debug dropAt clock $((x + 1)))
 [[ $(jq -r .side <<< "$after") == right && $(jq .index <<< "$after") -ge 1 ]] || fail "drop after tray: $after"
+
+# The same with a real pointer: press on clock, drag it to the bar's left end, let go. A plain click
+# (no movement) still reaches the segment: it opens the calendar and moves nothing.
+by=1432
+$D pointer drag "$($D ipc debug segX clock)" $by 4 $by 30
+waitfor '[[ $(cfg barLeft | jq -r ".[0]") == clock ]]' "pointer drag didn't move clock first: $(cfg barLeft)"
+$D pointer drag "$($D ipc debug segX clock)" $by 2555 $by 30
+waitfor '[[ $(cfg barRight | jq -r ".[-1]") == clock ]]' "pointer drag didn't move clock back: $(cfg barRight)"
+before=$(cfg barRight)
+$D pointer click "$($D ipc debug segX clock)" $by
+waitfor '[[ $($D ipc debug calendar | jq .open) == true ]]' "a click on clock didn't open the calendar"
+[[ $(cfg barRight) == "$before" ]] || fail "a click moved segments: $(cfg barRight)"
+$D type -k Escape
+$D pointer move 1280 600
 
 echo "PASS t2-bar"

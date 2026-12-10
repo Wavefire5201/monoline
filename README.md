@@ -21,7 +21,7 @@ process that uses about 45 MB of RAM when idle.
 
 - The bar shows workspaces, media, the window title, tray, privacy (mic / camera / screen share), CPU /
   RAM, Wi-Fi, battery, volume, bluetooth, coffee (idle inhibit), the notification count and the clock.
-- You pick which segments show and in what order: Ctrl+drag one along the bar, `bar` in the launcher,
+- You pick which segments show and in what order: drag one along the bar, `bar` in the launcher,
   or `barLeft` / `barCenter` / `barRight` in settings. Hidden segments aren't created at all.
 - Segments that have nothing to show hide themselves: media with no player, bluetooth while it's off,
   privacy while nothing records, battery on a desktop, the network on a wired connection.
