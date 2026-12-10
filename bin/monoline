@@ -7,6 +7,7 @@
 # Run from a checkout (bin/ beside shell.qml) it uses that checkout; installed, the `monoline` config
 # (/etc/xdg/quickshell/monoline or ~/.config/quickshell/monoline).
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
+run_() { if [ -f "$root/shell.qml" ]; then qs -p "$root" "$@"; else qs -c monoline "$@"; fi; }
 qs_() { if [ -f "$root/shell.qml" ]; then exec qs -p "$root" "$@"; else exec qs -c monoline "$@"; fi; }
 
 case "${1:-}" in
@@ -14,7 +15,12 @@ case "${1:-}" in
     shift
     qs_ ipc call "$@"
     ;;
-  kill) qs_ kill ;;
+  kill)
+    # Drop the caffeine inhibitor first: Quickshell 0.3.2 can segfault deleting a live one at exit, and
+    # its crash recovery then starts the old shell again beside the new one.
+    run_ ipc call coffee release > /dev/null 2>&1
+    qs_ kill
+    ;;
   clip-store)
     shift
     if [ -f "$root/shell.qml" ]; then exec "$root/scripts/clip-store" "$@"; fi

@@ -137,6 +137,8 @@ ShellRoot {
     target: "coffee"
     function toggle(): void { Settings.coffee = !Settings.coffee; }
     function get(): bool { return Settings.coffee; }
+    // Drop the inhibitor without changing the setting; monoline kill calls it before quitting.
+    function release(): void { for (const b of bars.instances) b.released = true; }
   }
 
   IpcHandler {
@@ -218,6 +220,7 @@ ShellRoot {
       return JSON.stringify({ open: c?.open ?? false, visible: c?.visible ?? false, month: c?.month ?? -1, year: c?.year ?? -1 });
     }
     function calendarShift(n: int): void { bars.instances[0]?.clock.calendar.shift(n); }
+    function inhibiting(): bool { return bars.instances[0]?.inhibiting ?? false; }
     function ai(): string { const p = bars.instances[0]?.ai?.popup; return JSON.stringify({ open: p?.open ?? false, rows: p?.rows ?? [] }); }
     function dropAt(name: string, x: int): string { const d = bars.instances[0]?.dropAt(name, x); return JSON.stringify(d ? { side: d.side, index: d.index } : null); }
     function dragTo(name: string, x: int): void { bars.instances[0]?.place(name, x); }

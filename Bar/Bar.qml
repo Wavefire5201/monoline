@@ -97,7 +97,11 @@ PanelWindow {
     panel.segs = s;
   }
 
-  IdleInhibitor { window: panel; enabled: Settings.coffee }
+  // released: monoline kill drops the inhibitor before quitting. Quickshell 0.3.2 can segfault deleting a
+  // live one at exit, and its crash recovery then starts a second bar.
+  property bool released: false
+  readonly property alias inhibiting: inhibitor.enabled
+  IdleInhibitor { id: inhibitor; window: panel; enabled: Settings.coffee && !panel.released }
 
   Component { id: cWorkspaces; Workspaces { monitor: panel.monitor } }
   Component { id: cMedia; MediaSeg {} }

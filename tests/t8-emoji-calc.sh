@@ -105,6 +105,12 @@ $D type 'coffee'
 waitfor '[[ $(L results | head -1) == "coffee: turn on" ]]' "'coffee' → $(L results | head -1)"
 $D type -k Return
 waitfor '[[ $($D ipc coffee get) == true ]]' "coffee not on"
+[[ $($D ipc debug inhibiting) == true ]] || fail "coffee on but the bar holds no inhibitor"
+# monoline kill drops the inhibitor first (Quickshell 0.3.2 can segfault deleting a live one at exit)
+# and leaves the setting on.
+$D ipc coffee release
+[[ $($D ipc debug inhibiting) == false ]] || fail "coffee release kept the inhibitor"
+[[ $($D ipc coffee get) == true ]] || fail "coffee release changed the setting"
 $D ipc coffee toggle
 open_run
 $D type 'dnd'

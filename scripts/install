@@ -26,9 +26,10 @@ else
   scripts/dev-nested.sh stop
 fi
 
-sudo pacman -U --noconfirm "$build"/monoline-git-*.pkg.tar.zst
-
-# Restart on the installed copy (the kill does nothing when it isn't running).
+# Stop the shell before pacman swaps its files, or it hot-reloads mid-upgrade; start it again whatever
+# pacman does (the kill does nothing when it isn't running).
 monoline kill 2> /dev/null || true
-hyprctl dispatch "hl.dsp.exec_cmd('monoline')" > /dev/null
-echo "installed $(pacman -Q monoline-git) and restarted"
+start() { hyprctl dispatch "hl.dsp.exec_cmd('monoline')" > /dev/null; }
+trap start EXIT
+sudo pacman -U --noconfirm "$build"/monoline-git-*.pkg.tar.zst
+echo "installed $(pacman -Q monoline-git); restarting"
