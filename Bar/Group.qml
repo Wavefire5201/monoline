@@ -20,11 +20,14 @@ Row {
       sourceComponent: group.bar.comps[modelData]
       height: Theme.barHeight
       width: item && item.visible ? item.implicitWidth : 0
+      opacity: group.bar.dragging === modelData ? 0.4 : 1
+      property var mine: null
       onLoaded: {
+        mine = item;
         if ("lineLeft" in item) { item.lineLeft = group.side === "right"; item.lineRight = group.side === "left"; }
         group.bar.register(modelData, item);
       }
-      Component.onDestruction: if (group.bar.segs[modelData] === item) group.bar.register(modelData, null)
+      Component.onDestruction: if (mine) group.bar.unregister(modelData, mine)
     }
   }
 }

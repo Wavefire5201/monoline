@@ -52,6 +52,18 @@ Singleton {
     root.barLeft = lists.left; root.barCenter = lists.center; root.barRight = lists.right;
     return true;
   }
+  // Put a segment at `index` of `side`'s list (dragging it on the bar), taking it out of wherever it was.
+  function placeSegment(name: string, side: string, index: int): bool {
+    if (!root.segmentNames.includes(name) || !["left", "center", "right"].includes(side)) {
+      console.warn(`can't place bar segment "${name}" on "${side}"`);
+      return false;
+    }
+    const lists = { left: [...root.barLeft], center: [...root.barCenter], right: [...root.barRight] };
+    for (const k in lists) lists[k] = lists[k].filter(n => n !== name);
+    lists[side].splice(Math.max(0, Math.min(index, lists[side].length)), 0, name);
+    root.barLeft = lists.left; root.barCenter = lists.center; root.barRight = lists.right;
+    return true;
+  }
   // Where a segment goes when it's shown again: its place in the default layout.
   function defaultSide(name: string): string {
     return ["workspaces", "media"].includes(name) ? "left" : name === "title" ? "center" : "right";

@@ -217,6 +217,9 @@ ShellRoot {
     }
     function calendarShift(n: int): void { bars.instances[0]?.clock.calendar.shift(n); }
     function ai(): string { const p = bars.instances[0]?.ai?.popup; return JSON.stringify({ open: p?.open ?? false, rows: p?.rows ?? [] }); }
+    function dropAt(name: string, x: int): string { const d = bars.instances[0]?.dropAt(name, x); return JSON.stringify(d ? { side: d.side, index: d.index } : null); }
+    function dragTo(name: string, x: int): void { bars.instances[0]?.place(name, x); }
+    function segX(name: string): int { const s = bars.instances[0]?.segs[name]; return s ? Math.round(s.mapToItem(null, s.width / 2, 0).x) : -1; }
     function sys(): string { return JSON.stringify({ open: bars.instances[0]?.sys.overview.open ?? false, info: Sys.info, rows: bars.instances[0]?.sys.overview.rows.length ?? 0 }); }
   }
 }

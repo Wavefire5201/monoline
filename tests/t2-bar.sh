@@ -114,4 +114,20 @@ for c in t2plain t2markup; do
   [[ -n $kpid ]] && kill "$kpid"
 done
 ((w2 >= w1 - 2)) || fail "title '<b>aaaa</b>' rendered as markup: width $w2 vs $w1 for 11 plain chars"
+# Ctrl+drag reorders: a drop lands in the gap nearest the pointer, in any group.
+cfg() { jq -c ".$1" "$MONOLINE_CONFIG_DIR/settings.json"; }
+[[ $($D ipc debug dropAt clock 0) == '{"side":"left","index":0}' ]] || fail "drop at x=0: $($D ipc debug dropAt clock 0)"
+$D ipc debug dragTo clock 0
+waitfor '[[ $(cfg barLeft) == '"'"'["clock","workspaces","media"]'"'"' ]]' "clock not first on the left: $(cfg barLeft)"
+[[ $($D ipc debug dropAt workspaces 5000) == "{\"side\":\"right\",\"index\":$(cfg barRight | jq length)}" ]] ||
+  fail "drop at the right edge: $($D ipc debug dropAt workspaces 5000)"
+waitfor '[[ $($D ipc bar segments | jq .clock) == true ]]' "clock hidden after the move"
+$D ipc debug dragTo clock 5000
+waitfor '[[ $(cfg barRight | jq -r ".[-1]") == clock && $(cfg barLeft) == '"'"'["workspaces","media"]'"'"' ]]' "clock not back at the end: $(cfg barLeft) $(cfg barRight)"
+# Either side of tray's middle: before it, or after it (and after any hidden segment that follows).
+x=$($D ipc debug segX tray)
+[[ $($D ipc debug dropAt clock $((x - 1))) == '{"side":"right","index":0}' ]] || fail "drop before tray: $($D ipc debug dropAt clock $((x - 1)))"
+after=$($D ipc debug dropAt clock $((x + 1)))
+[[ $(jq -r .side <<< "$after") == right && $(jq .index <<< "$after") -ge 1 ]] || fail "drop after tray: $after"
+
 echo "PASS t2-bar"

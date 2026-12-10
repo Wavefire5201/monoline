@@ -42,7 +42,60 @@ PanelWindow {
   signal openHistory()
   signal openCommands(string query)
 
-  function register(name: string, item: var): void { const s = Object.assign({}, panel.segs); if (item) s[name] = item; else delete s[name]; panel.segs = s; }
+  // Ctrl+drag moves a segment. The drop goes in the gap nearest the pointer: between two shown
+  // segments, at either end of a group (past its hidden ones too), or into an empty group at its home
+  // (left edge, middle, right edge). Returns {side, index, x}: index in that side's list with the dragged segment taken out.
+  property string dragging: ""
+  property var drop: null
+  function box(name: string): var {
+    const it = panel.segs[name];
+    if (!it?.visible || it.width <= 0) return null;
+    const p = it.mapToItem(content, 0, 0);
+    return [p.x, p.x + it.width];
+  }
+  function segmentAt(x: real): string {
+    for (const n in panel.segs) { const b = panel.box(n); if (b && x >= b[0] && x < b[1]) return n; }
+    return "";
+  }
+  function dropAt(name: string, x: real): var {
+    let best = null;
+    for (const [side, g, home] of [["left", leftSide, 0], ["center", centerSide, content.width / 2], ["right", rightSide, content.width]]) {
+      const full = g.names.filter(n => n !== name);
+      const shown = full.filter(n => panel.box(n));
+      const gaps = [];
+      if (!shown.length) gaps.push([home, full.length]);
+      else {
+        const b = shown.map(n => panel.box(n));
+        gaps.push([b[0][0], 0]);
+        for (let i = 1; i < shown.length; i++) gaps.push([(b[i - 1][1] + b[i][0]) / 2, full.indexOf(shown[i])]);
+        gaps.push([b[b.length - 1][1], full.length]);
+      }
+      for (const [gx, index] of gaps) if (!best || Math.abs(gx - x) < best.d) best = { d: Math.abs(gx - x), side, index, x: gx };
+    }
+    return best;
+  }
+  function place(name: string, x: real): void { const d = panel.dropAt(name, x); if (d) Settings.placeSegment(name, d.side, d.index); }
+
+  // Live items by name, newest last. A move between groups can build a segment twice and destroy the
+  // copies in any order, so each item takes out only itself and the newest live one stays registered.
+  property var loaded: ({})
+  function register(name: string, item: var): void {
+    const l = Object.assign({}, panel.loaded);
+    l[name] = (l[name] ?? []).filter(x => x !== item).concat([item]);
+    panel.loaded = l;
+    panel.sync(name);
+  }
+  function unregister(name: string, item: var): void {
+    const l = Object.assign({}, panel.loaded);
+    l[name] = (l[name] ?? []).filter(x => x !== item);
+    panel.loaded = l;
+    panel.sync(name);
+  }
+  function sync(name: string): void {
+    const s = Object.assign({}, panel.segs), list = panel.loaded[name] ?? [];
+    if (list.length) s[name] = list[list.length - 1]; else delete s[name];
+    panel.segs = s;
+  }
 
   IdleInhibitor { window: panel; enabled: Settings.coffee }
 
@@ -90,5 +143,27 @@ PanelWindow {
     }
 
     Group { id: rightSide; bar: panel; names: Settings.barRight; anchors.right: parent.right }
+
+    // Over the segments, but a press without Ctrl falls through to them.
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton
+      onPressed: m => {
+        const name = (m.modifiers & Qt.ControlModifier) ? panel.segmentAt(m.x) : "";
+        if (!name) { m.accepted = false; return; }
+        panel.dragging = name;
+        panel.drop = panel.dropAt(name, m.x);
+      }
+      onPositionChanged: m => { if (panel.dragging) panel.drop = panel.dropAt(panel.dragging, m.x); }
+      onReleased: m => { if (panel.dragging) panel.place(panel.dragging, m.x); panel.dragging = ""; panel.drop = null; }
+      onCanceled: { panel.dragging = ""; panel.drop = null; }
+    }
+    Rectangle {
+      visible: !!panel.drop
+      x: Math.round((panel.drop?.x ?? 0) - 1)
+      width: 2
+      height: parent.height
+      color: Theme.green
+    }
   }
 }
