@@ -17,13 +17,13 @@ L search bluetooth
 waitfor '[[ $(L query) == bluetooth ]]' "second search: query='$(L query)'"
 L close
 
-has() { L results | grep -qxF "$1"; }
+has() { grep -qxF "$1" <<< "$(L results)"; }
 results() { L results | tr '\n' '|'; }
 # settings → font: Enter on a submenu row types its prefix and keeps the launcher open.
 L search settings
 waitfor 'has "font ›"' "settings menu lacks 'font ›': $(results)"
 for row in "font size ›" "look ›" "bar ›" "bar opacity ›"; do has "$row" || fail "settings menu lacks '$row': $(results)"; done
-L results | grep -q '^clock: ' || fail "settings menu lacks the clock toggle: $(results)"
+grep -q '^clock: ' <<< "$(L results)" || fail "settings menu lacks the clock toggle: $(results)"
 sel() {
   local want=$1
   for _ in $(seq 0 30); do

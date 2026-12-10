@@ -51,16 +51,20 @@ EOF
     sleep 0.2
   done
   [[ -n $sig ]] || {
-    echo "nested Hyprland did not start" >&2; exit 1
+    echo "nested Hyprland did not start" >&2
+    exit 1
   }
   local wl="" pid=""
-  for _ in $(seq 1 50); do # the instance is listed a moment after its socket appears
+  for _ in $( # the instance is listed a moment after its socket appears
+    seq 1 50
+  ); do
     read -r pid wl < <(hyprctl -j instances | jq -r --arg s "$sig" '.[] | select(.instance==$s) | "\(.pid) \(.wl_socket)"') || true
     [[ -n $wl ]] && break
     sleep 0.1
   done
   [[ -n $wl ]] || {
-    echo "nested Hyprland has no wayland socket" >&2; exit 1
+    echo "nested Hyprland has no wayland socket" >&2
+    exit 1
   }
   printf 'WAYLAND_DISPLAY=%s\nHYPRLAND_INSTANCE_SIGNATURE=%s\n' "$wl" "$sig" > "$DEV/nested.env"
   echo "$pid" > "$DEV/nested.pid"
@@ -87,7 +91,7 @@ run() {
   stop_qs
   # A live monoline may be running too. noctalia-qs refuses a second instance unless told; upstream allows it.
   local cmd=("$ROOT/bin/monoline")
-  qs --help 2>&1 | grep -q -- --allow-duplicate && cmd+=(--allow-duplicate)
+  grep -q -- --allow-duplicate <<< "$(qs --help 2>&1)" && cmd+=(--allow-duplicate)
   # Without a private bus the notification server stays off, so the live shell keeps org.freedesktop.Notifications.
   if [[ ${1:-} == --dbus ]]; then
     cmd=(dbus-run-session -- "${cmd[@]}")
@@ -101,7 +105,8 @@ run() {
   done
   grep -q 'Configuration Loaded' "$DEV/qs.log" || {
     echo "monoline did not load:" >&2
-    tail -20 "$DEV/qs.log" >&2; exit 1
+    tail -20 "$DEV/qs.log" >&2
+    exit 1
   }
   # Popups follow the focused monitor; tests screenshot ML-TEST.
   hyprctl dispatch 'hl.dsp.focus({ monitor = "ML-TEST" })' > /dev/null 2>&1 || true
@@ -159,6 +164,7 @@ case ${1:-} in
     rm -f "$DEV/nested.pid"
     ;;
   *)
-    sed -n '2,12p' "$0"; exit 2
+    sed -n '2,12p' "$0"
+    exit 2
     ;;
 esac

@@ -71,7 +71,8 @@ for kind in mic vol; do
     for i in 0 1 2 3 4; do
       c=$(magick .dev/t5-border.png -format "%[hex:p{$(($1 + i * $3)),$(($2 + i * $4))}]" info:)
       near "$c" a7c080 || near "$c" e67e80 && return 0
-    done; return 1
+    done
+    return 1
   }
   edge $((x + w - 1)) $((y + h / 2)) -1 0 || fail "$kind OSD right border missing near $((x + w - 1)),$((y + h / 2)) (box ${w}x${h})"
   edge "$x" $((y + h / 2)) 1 0 || fail "$kind OSD left border missing near $x (box ${w}x${h})"

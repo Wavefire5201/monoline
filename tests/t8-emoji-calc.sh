@@ -116,7 +116,7 @@ $D ipc notifications toggleDnd
 open_run
 $D type 'media'
 sleep 0.5
-L results | grep -q '^media: ' || echo "NOTE: no media commands (no player)"
+grep -q '^media: ' <<< "$(L results)" || echo "NOTE: no media commands (no player)"
 $D type -k Escape
 
 errors

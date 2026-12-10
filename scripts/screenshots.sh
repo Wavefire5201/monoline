@@ -13,7 +13,8 @@ waitfor() {
     eval "$1" && return 0
     sleep 0.25
   done
-  echo "timed out: $1" >&2; exit 1
+  echo "timed out: $1" >&2
+  exit 1
 }
 nested() { (
   source .dev/nested.env

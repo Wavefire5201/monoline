@@ -1,2 +1,4 @@
 # Tests pass single-quoted conditions to eval on purpose (waitfor '[[ $(L query) == x ]]').
 disable=SC2016
+# SC1091: scripts source files made at run time (.dev/nested.env), which shellcheck cannot follow.
+disable=SC1091

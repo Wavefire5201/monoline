@@ -4,7 +4,7 @@
 #   scripts/lint.sh --fix   apply the formatters (and ruff's safe fixes) first, then check
 # QML is linted but not formatted: Qt 6.12's qmlformat splits every object literal over several lines
 # and joins commented ternary chains, which reads worse than the code it replaces.
-# Needs qt6-declarative, quickshell, jq, biome, ruff, shellcheck and shfmt (the last two fall back to uvx).
+# Needs qt6-declarative, quickshell, jq, diffutils, biome, ruff, shellcheck and shfmt (the last two fall back to uvx).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fix=false
@@ -23,7 +23,7 @@ mapfile -t qml < <(files '*.qml')
 mapfile -t js < <(files 'Helpers/*.js')
 mapfile -t mjs < <(files '*.mjs')
 mapfile -t py < <(files '*.py')
-mapfile -t sh < <(files | while read -r f; do [[ -f $f ]] && head -c 32 "$f" | grep -Eq '^#!.*(ba)?sh' && echo "$f"; done)
+mapfile -t sh < <(files | while read -r f; do [[ -f $f && $(head -c 32 "$f" | tr -d '\0') =~ ^\#!.*sh ]] && echo "$f"; done)
 
 tool() { if command -v "$1" > /dev/null; then "$@"; else uvx --quiet --from "$1-py" "$@"; fi; }
 

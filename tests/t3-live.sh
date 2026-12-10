@@ -52,14 +52,14 @@ pw-record -P '{ application.name = "monoline-test" }' "$wav" &
 rec=$!
 # Wait for this stream, not just any: another app may already be recording.
 for _ in $(seq 1 30); do
-  $D ipc privacy mic | grep -q monoline-test && break
+  grep -q monoline-test <<< "$($D ipc privacy mic)" && break
   sleep 0.25
 done
 [[ $(seg privacy) == true ]] || {
   kill $rec
   fail "privacy did not show a recording stream"
 }
-$D ipc privacy mic | grep -q monoline-test || {
+grep -q monoline-test <<< "$($D ipc privacy mic)" || {
   kill $rec
   fail "mic app list lacks monoline-test"
 }
@@ -67,8 +67,8 @@ kill $rec
 wait $rec 2> /dev/null || true
 rm -f "$wav"
 for _ in $(seq 1 30); do
-  $D ipc privacy mic | grep -q monoline-test || break
+  grep -q monoline-test <<< "$($D ipc privacy mic)" || break
   sleep 0.25
 done
-$D ipc privacy mic | grep -q monoline-test && fail "privacy still lists monoline-test after it stopped"
+grep -q monoline-test <<< "$($D ipc privacy mic)" && fail "privacy still lists monoline-test after it stopped"
 echo "PASS t3-live"

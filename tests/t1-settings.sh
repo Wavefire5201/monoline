@@ -23,7 +23,7 @@ $D run
 sleep 1.5
 $D log | grep -E 'ReferenceError|TypeError|is not a type|Cannot assign' && fail "QML errors in log"
 [[ $(cfg aiCollector) == /nowhere/c.py && $(cfg barOpacity) == 0.5 ]] || fail "startup rewrote settings: $(cat "$MONOLINE_CONFIG_DIR/settings.json")"
-if fc-list : family | tr ',' '\n' | grep -qx 'Iosevka Nerd Font'; then waitfam "Iosevka Nerd Font"; fi
+if grep -qx 'Iosevka Nerd Font' <<< "$(fc-list : family | tr ',' '\n')"; then waitfam "Iosevka Nerd Font"; fi
 
 # Any installed family; unknown ones are refused.
 mono=$(fc-list :spacing=mono family | cut -d, -f1 | grep -v '^Iosevka$' | sort | head -1)
@@ -34,20 +34,20 @@ waitfam "$mono"
 $D ipc settings setFont nope || true
 sleep 0.3
 [[ $(cfg font) == "$mono" ]] || fail "unknown font was accepted"
-$D log | grep -q 'unknown font "nope"' || fail "no warning for unknown font"
+grep -q 'unknown font "nope"' <<< "$($D log)" || fail "no warning for unknown font"
 
 # The bundled Iosevka (when no system font has that family).
 $D ipc settings setFont Iosevka
 waitfam Iosevka
-$D ipc settings listFonts | head -1 | grep -qx Iosevka || fail "listFonts doesn't start with Iosevka"
-$D ipc settings listFonts | grep -qxF "$mono" || fail "listFonts lacks $mono"
+[[ $($D ipc settings listFonts | head -1) == Iosevka ]] || fail "listFonts doesn't start with Iosevka"
+grep -qxF "$mono" <<< "$($D ipc settings listFonts)" || fail "listFonts lacks $mono"
 
 $D ipc settings setLauncherLook palette
 sleep 0.5
 [[ $(cfg launcherLook) == palette ]] || fail "launcherLook not persisted"
 
 # Without its file, the bundled font falls back to monospace, not to a proportional font.
-if ! fc-list : family | tr ',' '\n' | grep -qx Iosevka; then
+if ! grep -qx Iosevka <<< "$(fc-list : family | tr ',' '\n')"; then
   MONOLINE_FONT_DIR=$PWD/.dev/no-fonts/ $D run
   sleep 1.5
   [[ $($D ipc settings activeFamily) == monospace ]] || fail "missing font file → '$($D ipc settings activeFamily)'"

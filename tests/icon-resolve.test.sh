@@ -4,7 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 fail() {
-  echo "FAIL: $*"; exit 1
+  echo "FAIL: $*"
+  exit 1
 }
 T=$PWD/.dev/icon-test
 rm -rf "${T:?}"
