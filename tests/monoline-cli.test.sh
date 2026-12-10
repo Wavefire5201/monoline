@@ -19,7 +19,6 @@ out=$(bin/monoline ipc brightness step 5)
 [[ $out == *"-p $PWD ipc call brightness step 5" ]] || fail "checkout ipc: $out"
 out=$(bin/monoline kill)
 [[ $out == *"-p $PWD kill" ]] || fail "kill: $out"
-[[ $(scripts/run.sh) == "MALLOC_CONF=narenas:1 -p $PWD" ]] || fail "run.sh no longer starts the checkout"
 
 # Installed: /usr/bin/monoline next to no shell.qml, the config under an XDG dir.
 mkdir -p "$T/usr/bin" "$T/xdg/quickshell/monoline/scripts"

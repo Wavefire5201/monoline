@@ -14,9 +14,21 @@ Singleton {
   readonly property bool muted: sink?.audio?.muted ?? false
   readonly property bool micMuted: source?.audio?.muted ?? false
 
-  function setVolume(v: real): void { if (root.ready) root.sink.audio.volume = Math.max(0, Math.min(1, v)); }
-  function step(steps: int): void { root.setVolume(Math.round((root.volume + steps * 0.05) * 20) / 20); }
-  function toggleMute(): void { if (root.ready) root.sink.audio.muted = !root.sink.audio.muted; }
+  // Written with wpctl: noctalia-qs 0.0.12 drops writes to a Bluetooth sink's volume.
+  function setVolume(v: real): void {
+    if (!root.ready) return;
+    root.pending = Math.max(0, Math.min(1, v));
+    pendingEnd.restart();
+    Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", root.pending.toFixed(2)]);
+  }
+  // Steps build on the last volume asked for until the sink reports it, so a fast scroll loses none.
+  function step(steps: int): void {
+    const base = root.pending >= 0 ? root.pending : root.volume;
+    root.setVolume(Math.round((base + steps * 0.05) * 20) / 20);
+  }
+  function toggleMute(): void { if (root.ready) Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]); }
+  property real pending: -1
+  Timer { id: pendingEnd; interval: 500; onTriggered: root.pending = -1 }
 
   // Changes made on the bar itself: the bar's meter already shows them, so the OSD stays down.
   property real quietUntil: 0

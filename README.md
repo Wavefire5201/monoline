@@ -262,10 +262,12 @@ How it stays small:
     tests/run.sh --unit                 # node and script tests (what CI runs)
     tests/run.sh                        # those, then t1–t18 against the nested session
     scripts/screenshots.sh              # regenerate docs/screenshots from fixed data
+    scripts/lint.sh [--fix]             # qmllint, biome, ruff, shellcheck, shfmt
+    scripts/install [--quick]           # lint and test, then install the last commit as a package and restart
 
 The nested tests use their own config, state, cache and cliphist database, and never touch the running
-shell. Two exceptions: `t3` and `t5` read the real session bus and default sink, and `t5` moves the volume
-by 1% and puts it back. The nested harness assumes a 2560x1440 test output and workspace 10.
+shell. Two exceptions: `t3` and `t5` read the real session bus and default sink, and `t5` nudges the volume
+(1%, then one 5% bar step) and puts it back. The nested harness assumes a 2560x1440 test output and workspace 10.
 
 ## Credits
 

@@ -92,9 +92,10 @@ ShellRoot {
     function available(): bool { return Brightness.available; }
   }
 
-  LazyLoader { id: lockWin; active: Settings.lockScreen; Lock {} }
+  // By path, so a Quickshell built without PAM or polkit still loads the rest of the shell.
+  LazyLoader { id: lockWin; active: Settings.lockScreen; source: Qt.resolvedUrl("Auth/Lock.qml") }
   Idle {}
-  LazyLoader { id: polkitWin; active: Settings.polkitAgent; Polkit {} }
+  LazyLoader { id: polkitWin; active: Settings.polkitAgent; source: Qt.resolvedUrl("Auth/Polkit.qml") }
   IpcHandler {
     target: "lock"
     function lock(): void { Session.lock(); }
@@ -184,6 +185,7 @@ ShellRoot {
     function mode(): string { return launcherWin.item?.model.mode ?? ""; }
     function look(): string { return launcherWin.item?.look ?? ""; }
     function barStep(steps: int): void { Audio.barStep(steps); }
+    function audio(): string { return JSON.stringify({ ready: Audio.ready, volume: Audio.volume, node: Audio.sink?.name ?? "", channels: Audio.sink?.audio?.volumes ?? [] }); }
     function osdVisible(): bool { return osd.visible; }
     function osdText(): string { return osd.text; }
     function toasts(): string { return JSON.stringify(toastsWin.item?.list() ?? []); }
