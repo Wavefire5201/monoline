@@ -36,5 +36,7 @@ Singleton {
   function titleOn(monitor): bool { return !root.multi || !monitor || root.toplevel?.workspace?.monitor === monitor; }
   function workspace(id: int): var { return Hyprland.workspaces.values.find(w => w.id === id) ?? null; }
   function occupied(id: int): bool { return (root.workspace(id)?.toplevels?.values?.length ?? 0) > 0; }
+  // A window there asked for attention (a browser opening a tab, a terminal bell); cleared on focus.
+  function urgent(id: int): bool { return !!root.workspace(id)?.urgent; }
   function focus(id: int): void { Hyprland.dispatch(`hl.dsp.focus({ workspace = ${id} })`); }
 }

@@ -252,6 +252,8 @@ ShellRoot {
       return JSON.stringify(pinLayers.instances.reduce((all, l) => all.concat(l.frames), [])
         .map(f => ({ pid: f.pid, x: Math.round(f.x), y: Math.round(f.y), w: f.width, h: f.height, zoom: f.zoom, shown: f.visible && f.host.visible })));
     }
+    // Workspaces with a window that wants attention.
+    function urgent(): string { return Hyprland.workspaces.values.filter(w => w.urgent).map(w => w.id).join(" "); }
     function segment(name: string): bool { return !!bars.instances[0]?.segments[name]; }
     function volText(): string { return bars.instances[0]?.volume?.label ?? ""; }
     function titleText(): string { return bars.instances[0]?.title?.titleText ?? ""; }

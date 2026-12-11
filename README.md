@@ -27,6 +27,8 @@ process that uses about 45 MB of RAM when idle.
 - Segments that have nothing to show hide themselves: media with no player, bluetooth while it's off,
   privacy while nothing records, battery on a desktop, the network on a wired connection, brightness
   with neither a backlight nor a DDC/CI monitor.
+- A workspace whose window asks for attention (a browser opening a tab, a chat app) flashes orange, then
+  stays orange until you go there.
 - With several monitors, each bar lists its own monitor's workspaces and shows the title only for a
   window on that monitor.
 - The tray folds into dots. Hover or click to open it; a click pins it open.

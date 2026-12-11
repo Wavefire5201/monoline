@@ -59,7 +59,7 @@ Scope {
     ["help:glyphs", "›", "action", "", ""],
     ["help:glyphs", "", "pinned clipboard entry", "pinned", "Shown on the right of the row."],
     ["help:bar", "", "drag a segment", "", "Moves it: the green line shows where it lands, in any of the three groups."],
-    ["help:bar", "", "workspaces", "", "Click to switch."],
+    ["help:bar", "", "workspaces", "", "Click to switch. Orange: a window there wants attention (it flashes, then stays lit until you go there)."],
     ["help:bar", "", "tray (dots)", "", "Hover or click to open; click again to unpin."],
     ["help:bar", "", "● mic / cam / scr: an app records or captures", "", "Hover a moment (or click) for which apps."],
     ["help:bar", "", "AI usage: cl claude · cx codex · cx² codex 2 · ag antigravity · go opencode", "", "Percent of the current limit; yellow medium, red high. Hover for each limit, its reset and pace; click to refresh."],
