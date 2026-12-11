@@ -83,15 +83,23 @@ PanelWindow {
     return true;
   }
 
-  function handleKey(e): void {
+  // atEnd: the query's cursor is at its end, so → has nothing to move past.
+  function handleKey(e, atEnd: bool): void {
     root.keyAt = Date.now();
     const ctrl = e.modifiers & Qt.ControlModifier;
+    const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier));
     // A ^⇧ combo is an action's shortcut (^⇧k moves a bar segment), never the ^k / ^j navigation.
     if (ctrl && (e.modifiers & Qt.ShiftModifier) && root.runShortcut(e)) { e.accepted = true; return; }
     // Esc steps out: the actions list, then a menu level, then the launcher.
     if (e.key === Qt.Key_Escape) { if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else if (!launcherModel.back()) root.close(); }
     // Backspace on an empty query goes up a menu level too.
     else if (e.key === Qt.Key_Backspace && launcherModel.query === "" && !launcherModel.actionsOpen && launcherModel.back()) {}
+    // → opens the selected level (at the end of a query too); ← on an empty query closes the actions
+    // list or goes back. Otherwise they move the cursor.
+    else if (plain && e.key === Qt.Key_Right && atEnd && !launcherModel.actionsOpen && launcherModel.current?.level) root.activate();
+    else if (plain && e.key === Qt.Key_Left && launcherModel.query === "" && (launcherModel.actionsOpen || launcherModel.path.length)) {
+      if (launcherModel.actionsOpen) launcherModel.actionsOpen = false; else launcherModel.back();
+    }
     else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) root.activate();
     // Vim-ish: ^j/^k move, ^l opens the actions, ^h goes back (emacs ^n/^p move too).
     else if (e.key === Qt.Key_Down || (ctrl && (e.key === Qt.Key_N || e.key === Qt.Key_J))) launcherModel.move(1);

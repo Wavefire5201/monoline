@@ -146,6 +146,36 @@ $D type -k Return
 waitfor '[[ $($D ipc debug mode) == menu && $(path) == "style/font size" ]]' "Enter on a level: mode=$($D ipc debug mode) path='$(path)'"
 L close
 
+# Arrows: → opens the selected level, ← goes back to it; → on a leaf does nothing; with a query they
+# move the cursor, except → at its end on a level.
+L menu ""
+waitfor '[[ $(L isOpen) == true && $(path) == "" ]]' "menu did not open"
+sel style
+$D type -k Right
+waitfor '[[ $(path) == style ]]' "→ on style: path='$(path)'"
+sel "font size"
+$D type -k Right
+waitfor '[[ $(path) == "style/font size" ]]' "→ on font size: path='$(path)'"
+$D type -k Right
+sleep 0.3
+[[ $(path) == "style/font size" && $(L isOpen) == true ]] || fail "→ on a choice did something: path='$(path)'"
+$D type -k Left
+waitfor '[[ $(path) == style && $(cur) == "font size" ]]' "← from font size: path='$(path)' at '$(cur)'"
+$D type -k Left
+waitfor '[[ $(path) == "" && $(cur) == style ]]' "← from style: path='$(path)' at '$(cur)'"
+$D type -k Left
+sleep 0.3
+[[ $(L isOpen) == true ]] || fail "← on the top level closed the menu"
+$D type "syst"
+waitfor '[[ $(cur) == system ]]' "search syst: $(results)"
+$D type -k Left
+$D type -k Right
+sleep 0.3
+[[ $(path) == "" ]] || fail "→ mid-query opened a level: path='$(path)'"
+$D type -k Right
+waitfor '[[ $(path) == system ]]' "→ at the end of 'syst': path='$(path)'"
+L close
+
 # capture rows when grim and slurp are installed.
 if command -v grim > /dev/null && command -v slurp > /dev/null; then
   L menu capture

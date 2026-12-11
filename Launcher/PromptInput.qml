@@ -14,5 +14,5 @@ TextInput {
   font.family: Theme.font
   renderType: Text.NativeRendering
   focus: true
-  Keys.onPressed: e => launcher.handleKey(e)
+  Keys.onPressed: e => launcher.handleKey(e, cursorPosition === text.length)
 }

@@ -39,7 +39,7 @@ Scope {
     ["help:type", "", "currency", "100 usd", "A bare amount lists the other currencies in settings (currencies). Pairs: usd to yen, 100 eur in gbp, ¥5000."],
     ["help:type", "", "dates", "days until dec 25", "days since 2026-01-01, today + 90 days."],
     ["help:type", "", "world clock", "time in tokyo", ""],
-    ["help:menu", "", "the menu", "super alt space", "capture, style, toggle, bar, bluetooth, media, notifications, system. ↵ opens a level, esc or ⌫ goes back. The right column says where a row stands: on, off, current."],
+    ["help:menu", "", "the menu", "super alt space", "capture, style, toggle, bar, bluetooth, media, notifications, system. ↵ or → opens a level, esc, ⌫ or ← goes back. The right column says where a row stands: on, off, current."],
     ["help:menu", "", "search the menu", "type", "Searches everything below the level you are on."],
     ["help:menu", "", "from run mode", "coffee · font size · power reboot", "A query that starts a row, or its level and the row, finds it; a level opens the menu there."],
     ["help:menu", "", "style: font, size, look, bar opacity", "super ,", "A list of choices opens on the current one."],

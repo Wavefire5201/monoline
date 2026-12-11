@@ -99,7 +99,7 @@ then switch back and unlock.
   open, save, OCR, markdown link, and focus or close an app's window.
 - **The menu** (Super+Alt+Space), after Omarchy's: a few short levels instead of one long list.
   - capture, style, toggle, bar, brightness, bluetooth, media, notifications and system, with system last.
-  - Enter opens a level, and Esc or Backspace goes back.
+  - Enter or → opens a level, and Esc, Backspace or ← goes back.
   - The right column says where each row stands (`on`, `off`, `current`, `Iosevka ›`), and a list of
     choices opens on the current one.
   - Typing searches everything below the level you are on.

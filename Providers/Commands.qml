@@ -203,7 +203,7 @@ Scope {
     const sub = where?.length ? `${where.join(" › ")} · ${c.sub ?? ""}`.replace(/ · $/, "") : (c.sub ?? "");
     const acts = (c.actions ?? [{ title: c.menu ? "open" : "run", keep, run }]).map((a, i) => Object.assign({ id: `cmd:${c.key}:${i}` }, a));
     return { id: "cmd:" + c.key, section: "commands", kind: "cmd", icon: "", glyph: c.menu ? "›" : "·", image: "",
-             title: c.title, sub, badge: c.badge ?? "", current: !!c.current, preview: { title: c.title, sub, text: "" },
+             title: c.title, sub, badge: c.badge ?? "", current: !!c.current, level: !!c.menu, preview: { title: c.title, sub, text: "" },
              keep, run, actions: acts };
   }
   function score(ql: string, c, where: var): real {
