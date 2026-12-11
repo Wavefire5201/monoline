@@ -38,7 +38,7 @@ Singleton {
   property alias polkitAgent: adapter.polkitAgent
 
   // Bar segments by name, in their default places. Any name may go in any of the three lists.
-  readonly property var segmentNames: ["workspaces", "media", "title", "tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
+  readonly property var segmentNames: ["workspaces", "media", "title", "tray", "privacy", "ai", "sys", "network", "battery", "bt", "brightness", "volume", "coffee", "notif", "clock"]
   function setFontSize(px: int): bool {
     if (!(px >= 10 && px <= 24)) { console.warn(`font size ${px} out of range; use 10–24`); return false; }
     root.fontSize = px;
@@ -160,7 +160,7 @@ Singleton {
       property bool clock24: true
       property var barLeft: ["workspaces", "media"]
       property var barCenter: ["title"]
-      property var barRight: ["tray", "privacy", "ai", "sys", "network", "battery", "bt", "volume", "coffee", "notif", "clock"]
+      property var barRight: ["tray", "privacy", "ai", "sys", "network", "battery", "bt", "brightness", "volume", "coffee", "notif", "clock"]
       property var segmentOptions: ({})
       // Runs apps as PREFIX entry.desktop[:action], e.g. ["app2unit", "--"] or ["uwsm", "app", "--"];
       // empty runs the entry's Exec directly.

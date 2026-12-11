@@ -147,12 +147,13 @@ PanelWindow {
   Component { id: cNetwork; NetworkSeg {} }
   Component { id: cBattery; BatterySeg {} }
   Component { id: cBt; BtSeg { onOpenMenu: panel.openMenu("bluetooth") } }
+  Component { id: cBrightness; BrightnessSeg { onOpenMenu: panel.openMenu("brightness") } }
   Component { id: cVolume; Volume {} }
   Component { id: cCoffee; Coffee {} }
   Component { id: cNotif; NotifSeg { onOpenHistory: panel.openHistory() } }
   Component { id: cClock; Clock { barWindow: panel } }
   readonly property var comps: ({ workspaces: cWorkspaces, media: cMedia, title: cTitle, tray: cTray, privacy: cPrivacy, ai: cAi,
-                                   sys: cSys, network: cNetwork, battery: cBattery, bt: cBt, volume: cVolume, coffee: cCoffee,
+                                   sys: cSys, network: cNetwork, battery: cBattery, bt: cBt, brightness: cBrightness, volume: cVolume, coffee: cCoffee,
                                    notif: cNotif, clock: cClock })
 
   // Top hairline, under the content so the tray sweep can light it.

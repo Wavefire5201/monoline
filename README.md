@@ -20,11 +20,13 @@ process that uses about 45 MB of RAM when idle.
 ![bar, right half](docs/screenshots/bar-right.png)
 
 - The bar shows workspaces, media, the window title, tray, privacy (mic / camera / screen share), CPU /
-  RAM, Wi-Fi, battery, volume, bluetooth, coffee (idle inhibit), the notification count and the clock.
+  RAM, Wi-Fi, battery, bluetooth, screen brightness, volume, coffee (idle inhibit), the notification count
+  and the clock.
 - You pick which segments show and in what order: drag one along the bar, `bar` in the launcher,
   or `barLeft` / `barCenter` / `barRight` in settings. Hidden segments aren't created at all.
 - Segments that have nothing to show hide themselves: media with no player, bluetooth while it's off,
-  privacy while nothing records, battery on a desktop, the network on a wired connection.
+  privacy while nothing records, battery on a desktop, the network on a wired connection, brightness
+  with neither a backlight nor a DDC/CI monitor.
 - With several monitors, each bar lists its own monitor's workspaces and shows the title only for a
   window on that monitor.
 - The tray folds into dots. Hover or click to open it; a click pins it open.
@@ -43,7 +45,10 @@ process that uses about 45 MB of RAM when idle.
   (Super+N) you can drive from the keyboard: ↑↓ or j/k pick a card, its letters run its actions
   (`[r] reply`), `d` dismisses it, Enter opens it, `c` clears everything, `n` toggles do-not-disturb.
 - **OSD:** shows volume and mic level whenever the default sink or source changes, whatever changed it,
-  and the backlight level after a `brightness step`.
+  and the brightness after a `brightness step` or `set`.
+- **Brightness:** a laptop backlight through `brightnessctl`, or external monitors over DDC/CI through
+  `ddcutil` (no root needed where the i2c devices belong to the logged-in user). Scroll `bri` on the
+  bar, click it for the brightness menu, or use the keys below. Every display moves together.
 
 ### Lock, idle and polkit (opt-in)
 
@@ -93,7 +98,7 @@ then switch back and unlock.
 - **Every entry has actions,** each with a shortcut that works straight from the list: pin, delete, edit,
   open, save, OCR, markdown link, and focus or close an app's window.
 - **The menu** (Super+Alt+Space), after Omarchy's: a few short levels instead of one long list.
-  - capture, style, toggle, bar, bluetooth, media, notifications and system, with system last.
+  - capture, style, toggle, bar, brightness, bluetooth, media, notifications and system, with system last.
   - Enter opens a level, and Esc or Backspace goes back.
   - The right column says where each row stands (`on`, `off`, `current`, `Iosevka ›`), and a list of
     choices opens on the current one.
@@ -124,7 +129,7 @@ Optional:
 - `timedatectl` (systemd), for world clocks in the calculator;
 - `tesseract`, for OCR;
 - `grim` and `slurp`, for screenshots;
-- `brightnessctl`, for the brightness keys;
+- `brightnessctl` (a laptop backlight) or `ddcutil` (external monitors over DDC/CI), for brightness;
 - `hyprlock`, to lock (otherwise `loginctl lock-session`);
 - `uv`, to run an AI usage collector (see Settings).
 
@@ -162,11 +167,11 @@ Actions whose tool isn't installed don't show up.
    hl.bind("SUPER + N",      hl.dsp.global("monoline:history"))
    hl.bind("SUPER + ALT + space", hl.dsp.global("monoline:menu"))
    hl.bind("SUPER + comma",       hl.dsp.global("monoline:menu-style"))      -- straight into a level:
-   hl.bind("SUPER + ALT + P",     hl.dsp.global("monoline:menu-system"))     -- also menu-bluetooth
+   hl.bind("SUPER + ALT + P",     hl.dsp.global("monoline:menu-system"))     -- also menu-bluetooth, menu-brightness
    ```
 
-   The OSD follows PipeWire, so plain `wpctl` volume keys are enough. Brightness keys go through monoline
-   so it can show the level:
+   The OSD follows PipeWire, so plain `wpctl` volume keys are enough. Brightness keys go through monoline,
+   which drives the backlight or the monitor and shows the level:
 
    ```lua
    local monoline = "monoline ipc "
@@ -192,7 +197,7 @@ There are three ways to change settings. All of them apply at once, with no rest
 | `launcherLook` | `fzf` | `fzf`, `palette` |
 | `barLeft` | `["workspaces","media"]` | segment names, in order |
 | `barCenter` | `["title"]` | |
-| `barRight` | `["tray","privacy","ai","sys","network","battery","bt","volume","coffee","notif","clock"]` | |
+| `barRight` | `["tray","privacy","ai","sys","network","battery","bt","brightness","volume","coffee","notif","clock"]` | |
 | `segmentOptions` | `{}` | per segment, e.g. `{"sys": {"gpu": true, "cpuGraph": false}}`; sys has `cpu`, `cpuGraph`, `mem`, `memGraph`, `gpu`, `temp`, `swap`, `net` (also in the bar menu: `^l` on a segment) |
 | `barOpacity` | `0.85` | `0.3`–`1` |
 | `currencies` | `["USD","EUR","JPY","GBP","CNY"]` | what "100 usd" converts to |
@@ -232,7 +237,7 @@ What goes online:
 | `notifications` | `toggleHistory`, `clear`, `toggleDnd`, `dnd`, `count` |
 | `settings` | `setFont <family>`, `getFont`, `listFonts`, `setLauncherLook fzf\|palette`, `setBarOpacity <0.3–1>` |
 | `osd` | `flash vol\|mic\|bri` |
-| `brightness` | `step <percent>` (negative to dim), `available` |
+| `brightness` | `step <percent>` (negative to dim), `set <percent>`, `get`, `available`, `backend` (`backlight`, `ddc` or empty), `refresh` (after using the monitor's own buttons) |
 | `coffee` | `toggle`, `get` |
 | `bar` | `trayToggle`, `calendarToggle`, `sysToggle` |
 | `wm` | `focus <workspace>` |

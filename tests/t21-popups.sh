@@ -19,6 +19,19 @@ by=1432 # on the bar
 popup() { $D ipc debug popup; }
 x() { $D ipc debug segX "$1"; }
 away() { $D pointer move 1280 600; }
+# Segments that find their data late (the ai collector, brightness's DDC probe) shift the rest: wait
+# until sys stays put.
+settled() {
+  local a b
+  for _ in $(seq 1 40); do
+    a=$(x sys)
+    sleep 0.5
+    b=$(x sys)
+    [[ $a == "$b" ]] && return 0
+  done
+  fail "the bar kept moving"
+}
+settled
 
 # Hover: nothing at once, the popup after a short delay, gone a moment after leaving.
 away

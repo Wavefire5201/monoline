@@ -19,7 +19,8 @@ optdepends=(
   'tesseract: OCR of clipboard images'
   'grim: screenshots'
   'slurp: screenshots of a region'
-  'brightnessctl: brightness keys'
+  'brightnessctl: laptop backlight brightness'
+  'ddcutil: external monitor brightness over DDC/CI'
   'hyprlock: lock from the power menu'
   'uv: AI usage collectors'
 )

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fake ddcutil for t12: one DDC monitor on bus 7 (connector WL-1) whose brightness lives in $FAKE_DDC.
+# Answers `detect --brief`, `--bus 7 getvcp 10 --brief` and `--bus 7 setvcp 10 N --noverify`; each
+# write is logged to $FAKE_DDC.log. No file, no monitor (and the real one is never touched).
+f=${FAKE_DDC:-}
+[[ -n $f && -f $f ]] || exit 1
+args=" $* "
+case $args in
+  *" detect "*) printf 'Display 1\n   I2C bus:          /dev/i2c-7\n   DRM connector:    card0-WL-1\n   Monitor:          FAK:Fake:1\n\n' ;;
+  *" getvcp 10 "*) echo "VCP 10 C $(cat "$f") 100" ;;
+  *" setvcp 10 "*)
+    v=${args#*setvcp 10 }
+    v=${v%% *}
+    sleep 0.2 # a real write takes about this long
+    echo "$v" > "$f"
+    echo "$v" >> "$f.log"
+    ;;
+  *) exit 1 ;;
+esac

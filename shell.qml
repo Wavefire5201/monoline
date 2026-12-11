@@ -69,6 +69,7 @@ ShellRoot {
   GlobalShortcut { appid: "monoline"; name: "menu-style"; description: "The menu: style"; onPressed: launcherIpc.menu("style") }
   GlobalShortcut { appid: "monoline"; name: "menu-system"; description: "The menu: lock, suspend, reboot, shut down"; onPressed: launcherIpc.menu("system") }
   GlobalShortcut { appid: "monoline"; name: "menu-bluetooth"; description: "The menu: bluetooth"; onPressed: launcherIpc.menu("bluetooth") }
+  GlobalShortcut { appid: "monoline"; name: "menu-brightness"; description: "The menu: brightness"; onPressed: launcherIpc.menu("brightness") }
 
   IpcHandler {
     id: launcherIpc
@@ -108,9 +109,15 @@ ShellRoot {
   }
   IpcHandler {
     target: "brightness"
-    // Percent up or down (brightness keys: `step 5`, `step -5`); shows the OSD.
+    // Percent up or down (brightness keys: `step 5`, `step -5`), or to a percent; both show the OSD.
     function step(pct: int): void { Brightness.step(pct); }
+    function set(pct: int): void { Brightness.set(pct); }
+    function get(): int { return Math.round(Brightness.level * 100); }
     function available(): bool { return Brightness.available; }
+    // "backlight", "ddc" or "".
+    function backend(): string { return Brightness.backend; }
+    // Read the level again (after changing it on the monitor itself).
+    function refresh(): void { Brightness.refresh(); }
   }
 
   // By path, so a Quickshell built without PAM or polkit still loads the rest of the shell.

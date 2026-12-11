@@ -5,7 +5,7 @@ import qs.Theme
 import "../Helpers/Fuzzy.js" as Fuzzy
 
 // The menu: a tree of short lists, after Omarchy's. The top level is a handful of nouns (capture,
-// style, toggle, bar, bluetooth, media, notifications, system); each opens a level, and the leaves
+// style, toggle, bar, brightness, bluetooth, media, notifications, system); each opens a level, and the leaves
 // act. The column on the right says where a row stands ("on", "left", "current", "›" for a level),
 // and a list of choices opens on the current one. In the launcher's menu mode Esc or Backspace on
 // an empty query goes back a level, and typing searches everything below the level you are on.
@@ -43,6 +43,8 @@ Scope {
       root.level(["style"], "style", "font, font size, launcher look, bar opacity", "", ["settings", "appearance"]),
       root.level(["toggle"], "toggle", "coffee, do not disturb, clock" + (Bt.present ? ", bluetooth" : ""), ""),
       root.level(["bar"], "bar", "show, hide and move bar segments (or drag them on the bar)", ""),
+      Brightness.available ? root.level(["brightness"], "brightness", Brightness.backend === "ddc" ? "the monitor, over DDC/CI" : "the backlight",
+        Math.round(Brightness.level * 100) + "%", ["screen", "backlight", "monitor"]) : null,
       Bt.present ? root.level(["bluetooth"], "bluetooth", "power and paired devices", Bt.on ? "on" : "off") : null,
       Media.player ? root.level(["media"], "media", Media.player.identity || "player", "") : null,
       root.level(["notifications"], "notifications", "history, do not disturb, clear", String(Notifs.list.length)),
@@ -94,6 +96,16 @@ Scope {
         actions: root.segmentRows(n).map(r => ({ title: r.toggle ? `${r.title}: ${r.badge}` : r.title, key: r.shortcut, keep: true, run: r.run })),
       });
     });
+
+    case "brightness": {
+      if (!Brightness.available) return [];
+      const now = Math.round(Brightness.level * 100);
+      return [
+        { key: "bri:up", title: "brighter", sub: "10% up (or scroll on the bar)", badge: now + "%", keep: true, run: () => Brightness.move(10, true) },
+        { key: "bri:down", title: "dimmer", sub: "10% down", keep: true, aliases: ["darker"], run: () => Brightness.move(-10, true) },
+      ].concat((Brightness.backend === "ddc" ? [100, 75, 50, 25, 10, 0] : [100, 75, 50, 25, 10, 1]).map(pct =>
+        root.choice("bri:" + pct, pct + "%", "", now === pct, () => Brightness.move(pct, false))));
+    }
 
     case "bluetooth": {
       if (!Bt.present) return [];
