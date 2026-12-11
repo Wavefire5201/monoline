@@ -177,7 +177,10 @@ PanelWindow {
       bar: panel
       names: Settings.barCenter
       side: "center"
-      readonly property real othersWidth: implicitWidth - (panel.segs.title?.visible && centerSide.names.includes("title") ? panel.segs.title.implicitWidth : 0)
+      // The other centre segments, summed from themselves: never from this row's width, which holds the
+      // title. That fed the title's width back into its own limit, and a cut-off title could bounce
+      // between two widths for ever inside one frame (the bar froze at 100% CPU).
+      readonly property real othersWidth: names.reduce((w, n) => w + (n !== "title" && panel.segs[n]?.visible ? panel.segs[n].implicitWidth : 0), 0)
       x: Math.max(leftSide.width + 24, Math.min((content.width - implicitWidth) / 2, rightSide.x - 24 - implicitWidth))
     }
 
