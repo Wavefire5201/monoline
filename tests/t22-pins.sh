@@ -80,7 +80,7 @@ L menu capture/screenshots
 waitfor '[[ $($D ipc debug resultIds | head -3 | tr "\n" " ") == "cmd:shot-file:new.png cmd:shot-file:mid.png cmd:shot-file:old.png " ]]' \
   "screenshots: $($D ipc debug resultIds | tr '\n' ' ')"
 [[ $(L previewImage) == "file://$S/new.png" ]] || fail "preview image '$(L previewImage)'"
-L actionTitles | grep -qx "pin on screen" || fail "no pin action: $(L actionTitles | tr '\n' '|')"
+grep -qx "pin on screen" <<< "$(L actionTitles)" || fail "no pin action: $(L actionTitles | tr '\n' '|')"
 $D type -M ctrl t -m ctrl
 waitfor '[[ $(count) == 1 && $(pin w) == 322 ]]' "^t did not pin new.png: $(pins)"
 [[ $(L isOpen) == false ]] || fail "launcher stayed open after ^t"
