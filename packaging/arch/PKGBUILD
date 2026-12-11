@@ -41,7 +41,14 @@ package() {
   cd "$_name"
   local dest="$pkgdir/etc/xdg/quickshell/$_name"
   install -d "$dest"
-  cp -r --no-preserve=ownership shell.qml Auth Bar Helpers Launcher Notifications Osd Providers Services Theme Widgets assets scripts "$dest/"
+  # Every top-level folder of QML or JS (the qs.* modules), so a new one can't be left out.
+  local mods=() d
+  for d in */; do
+    d=${d%/}
+    [[ $d == tests ]] && continue
+    if compgen -G "$d/*.qml" > /dev/null || compgen -G "$d/*.js" > /dev/null; then mods+=("$d"); fi
+  done
+  cp -r --no-preserve=ownership shell.qml "${mods[@]}" assets scripts "$dest/"
   # Development scripts.
   rm "$dest"/scripts/{dev-nested.sh,install,lint.sh,measure-ram.sh,screenshots.sh}
   install -Dm755 bin/monoline "$pkgdir/usr/bin/monoline"
