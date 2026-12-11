@@ -5,6 +5,8 @@
     vpointer.py click X Y [right]
     vpointer.py drag X1 Y1 X2 Y2 [STEPS]
     vpointer.py hover X1 Y1 X2 Y2 [STEPS]   move without a button held, in steps
+    vpointer.py dblclick X Y
+    vpointer.py scroll X Y N                N wheel notches, negative up
 
 Coordinates are layout pixels; the extent is the nested session's single output. Uses WAYLAND_DISPLAY,
 so it only ever reaches the compositor that variable names (scripts/dev-nested.sh sets the nested one).
@@ -110,6 +112,16 @@ def main(argv):
         wl.send(ptr, 4)
         wl.roundtrip()
 
+    def scroll(n):
+        for _ in range(abs(int(n))):
+            d = 1 if n > 0 else -1
+            wl.send(ptr, 5, struct.pack("<I", 0))  # axis_source: wheel
+            # axis_discrete: vertical, 15 px a notch (24.8 fixed), one notch
+            wl.send(ptr, 7, struct.pack("<IIii", ms(), 0, d * 15 * 256, d))
+            wl.send(ptr, 4)
+            wl.roundtrip()
+            time.sleep(0.03)
+
     def path(x1, y1, x2, y2, steps):
         for i in range(1, steps + 1):
             move(x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
@@ -125,6 +137,18 @@ def main(argv):
         button(b, True)
         time.sleep(0.05)
         button(b, False)
+    elif cmd == "dblclick":
+        move(*nums[:2])
+        time.sleep(0.05)
+        for _ in range(2):
+            button("left", True)
+            time.sleep(0.03)
+            button("left", False)
+            time.sleep(0.06)
+    elif cmd == "scroll":
+        move(*nums[:2])
+        time.sleep(0.05)
+        scroll(nums[2])
     elif cmd in ("drag", "hover"):
         x1, y1, x2, y2 = nums[:4]
         steps = int(nums[4]) if len(nums) > 4 else 20

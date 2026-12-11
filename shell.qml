@@ -17,6 +17,7 @@ import qs.Notifications
 import qs.Osd
 import qs.Launcher
 import qs.Auth
+import qs.Pins
 
 ShellRoot {
   Variants {
@@ -69,6 +70,8 @@ ShellRoot {
   GlobalShortcut { appid: "monoline"; name: "menu-style"; description: "The menu: style"; onPressed: launcherIpc.menu("style") }
   GlobalShortcut { appid: "monoline"; name: "menu-system"; description: "The menu: lock, suspend, reboot, shut down"; onPressed: launcherIpc.menu("system") }
   GlobalShortcut { appid: "monoline"; name: "menu-bluetooth"; description: "The menu: bluetooth"; onPressed: launcherIpc.menu("bluetooth") }
+  GlobalShortcut { appid: "monoline"; name: "pin-region"; description: "Pin a screen region over the windows"; onPressed: Pins.region() }
+  GlobalShortcut { appid: "monoline"; name: "menu-screenshots"; description: "The menu: screenshots"; onPressed: launcherIpc.menu("capture/screenshots") }
   GlobalShortcut { appid: "monoline"; name: "menu-brightness"; description: "The menu: brightness"; onPressed: launcherIpc.menu("brightness") }
 
   IpcHandler {
@@ -131,6 +134,18 @@ ShellRoot {
   }
 
   LazyLoader { id: toastsWin; active: Notifs.enabled; Toasts {} }
+
+  // Images pinned over the screen.
+  Variants { id: pinLayers; model: Quickshell.screens; PinLayer {} }
+  IpcHandler {
+    target: "pin"
+    // Select a region (slurp) and pin it where it was.
+    function region(): void { Pins.region(); }
+    // Pin an image file, centred on the focused screen.
+    function file(path: string): void { Pins.file(path); }
+    function clear(): void { Pins.clear(); }
+    function count(): int { return Pins.count; }
+  }
   LazyLoader { id: historyWin; active: Notifs.enabled; History {} }
 
   IpcHandler {
@@ -232,6 +247,11 @@ ShellRoot {
     function cam(): string { return Privacy.cam.join("\n"); }
     function screen(): string { return Privacy.screen.join("\n"); }
     function segments(): string { return JSON.stringify(bars.instances[0]?.segments ?? {}); }
+    // Each pin's frame on screen: {pid, x, y, w, h, zoom, shown}.
+    function pins(): string {
+      return JSON.stringify(pinLayers.instances.reduce((all, l) => all.concat(l.frames), [])
+        .map(f => ({ pid: f.pid, x: Math.round(f.x), y: Math.round(f.y), w: f.width, h: f.height, zoom: f.zoom, shown: f.visible && f.host.visible })));
+    }
     function segment(name: string): bool { return !!bars.instances[0]?.segments[name]; }
     function volText(): string { return bars.instances[0]?.volume?.label ?? ""; }
     function titleText(): string { return bars.instances[0]?.title?.titleText ?? ""; }

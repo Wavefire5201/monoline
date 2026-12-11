@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Fake gio for t22: "trash" fails, so a deleted test screenshot is removed, not sent to the real trash.
+exit 1

@@ -16,6 +16,9 @@ Scope {
 
   // Opens the menu at a path (Model switches to menu mode).
   signal openPath(var path)
+  // Rows changed under the open level (the screenshots folder was read).
+  signal updated()
+  Connections { target: Shots; function onListChanged() { root.updated(); } }
   // The power row waiting for a second Enter ("reboot", "shutdown"); cleared when the query changes.
   property string armed: ""
 
@@ -39,7 +42,7 @@ Scope {
     if (p.startsWith("bar/")) return root.segmentRows(path[1]);
     switch (p) {
     case "": return [
-      Tools.has("grim") ? root.level(["capture"], "capture", "screenshot a region or the screen", "", ["screenshot"]) : null,
+      root.level(["capture"], "capture", Tools.has("grim") ? "screenshot, pin a region, browse screenshots" : "browse screenshots", "", ["screenshot"]),
       root.level(["style"], "style", "font, font size, launcher look, bar opacity", "", ["settings", "appearance"]),
       root.level(["toggle"], "toggle", "coffee, do not disturb, clock" + (Bt.present ? ", bluetooth" : ""), ""),
       root.level(["bar"], "bar", "show, hide and move bar segments (or drag them on the bar)", ""),
@@ -52,7 +55,9 @@ Scope {
     ].filter(Boolean);
 
     case "capture": {
-      if (!Tools.has("grim")) return [];
+      // heavy: run mode doesn't list every screenshot.
+      const browse = Object.assign(root.level(["capture", "screenshots"], "screenshots", "browse, copy, pin, edit, delete", "", ["browse", "shots"]), { heavy: true });
+      if (!Tools.has("grim")) return [browse];
       // The launcher closes first, so it isn't in the picture.
       const shot = (key, title, grab, to) => ({ key: "shot:" + key, title, sub: to, aliases: ["screenshot " + title], run: () => root.sh(`sleep 0.3; ${grab} | ${to}`) });
       const file = `${Tools.pictures}/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png`;
@@ -62,8 +67,11 @@ Scope {
       if (Tools.has("slurp")) out.push(shot("region", "region → clipboard", region, "wl-copy"), shot("region-file", "region → file", region, save));
       out.push(shot("screen", "screen → clipboard", "grim -", "wl-copy"), shot("screen-file", "screen → file", "grim -", save));
       if (Tools.has("slurp") && Tools.has("satty")) out.push(shot("region-edit", "region → edit", region, "satty -f -"));
-      return out;
+      if (Tools.has("slurp")) out.push({ key: "shot:region-pin", title: "region → pin", sub: "keep it on screen, over the windows",
+                                         aliases: ["pin", "screenshot pin"], run: () => Pins.region() });
+      return out.concat([browse]);
     }
+    case "capture/screenshots": return root.shotRows();
 
     case "style": return [
       // heavy: run-mode search doesn't go into the font list (hundreds of names that would bury apps).
@@ -156,6 +164,35 @@ Scope {
     return [];
   }
 
+  // One row per screenshot, newest first: ↵ copies it, ^l for the rest. Reading the folder again
+  // (Shots.refresh) redraws the level through updated().
+  function shotRows(): var {
+    Shots.refresh(false);
+    const viewer = Tools.has("imv") ? "imv" : "xdg-open";
+    const size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+    const run = (cmd, path) => Quickshell.execDetached(["sh", "-c", cmd, "sh", path]);
+    return Shots.list.map(s => {
+      // A name that is only a timestamp says nothing the date doesn't.
+      const stamp = /^\d{4}-\d\d-\d\d[_ T-]?[\d-]*\.\w+$/.test(s.name);
+      const when = Qt.formatDateTime(new Date(s.time * 1000), "MMM d, hh:mm:ss").toLowerCase() + (stamp ? "" : "  " + s.name);
+      const dims = s.w ? `${s.w}×${s.h}` : "";
+      const sub = [dims, size(s.size)].filter(Boolean).join(" · ");
+      const url = "file://" + s.path;
+      const acts = [
+        { title: "copy", key: "↵", run: () => run('wl-copy --type "$(file -b --mime-type -- "$1")" < "$1"', s.path) },
+        { title: "pin on screen", key: "^t", run: () => Pins.file(s.path) },
+        { title: `open in ${viewer}`, key: "^o", run: () => run(viewer + ' "$1"', s.path) },
+        Tools.has("satty") ? { title: "edit in satty", key: "^e", run: () => run('satty -f "$1"', s.path) } : null,
+        { title: "copy the path", key: "^y", run: () => run('printf %s "$1" | wl-copy', s.path) },
+        { title: "show in the file manager", key: "^f", run: () => run('dbus-send --session --dest=org.freedesktop.FileManager1 --type=method_call /org/freedesktop/FileManager1 org.freedesktop.FileManager1.ShowItems array:string:"file://$1" string:"" || xdg-open "$(dirname "$1")"', s.path) },
+        { title: "delete (to the trash)", key: "^x", keep: true, run: () => Shots.remove(s.path) },
+      ].filter(Boolean);
+      return { key: "shot-file:" + s.name, title: when, sub, badge: dims, aliases: [s.name], image: url, run: acts[0].run, actions: acts,
+               preview: { kind: "image", title: when, sub, image: url, imageW: s.w, imageH: s.h,
+                          rows: [["file", s.name], ["size", sub]] } };
+    });
+  }
+
   // One segment's level: show or hide, move, change group, and its options.
   function segmentRows(n: string): var {
     if (!Settings.segmentNames.includes(n)) return [];
@@ -202,8 +239,8 @@ Scope {
     // From a search, a row from deeper down says where it lives.
     const sub = where?.length ? `${where.join(" › ")} · ${c.sub ?? ""}`.replace(/ · $/, "") : (c.sub ?? "");
     const acts = (c.actions ?? [{ title: c.menu ? "open" : "run", keep, run }]).map((a, i) => Object.assign({ id: `cmd:${c.key}:${i}` }, a));
-    return { id: "cmd:" + c.key, section: "commands", kind: "cmd", icon: "", glyph: c.menu ? "›" : "·", image: "",
-             title: c.title, sub, badge: c.badge ?? "", current: !!c.current, level: !!c.menu, preview: { title: c.title, sub, text: "" },
+    return { id: "cmd:" + c.key, section: "commands", kind: "cmd", icon: "", glyph: c.menu ? "›" : c.image ? "▣" : "·", image: c.image ?? "",
+             title: c.title, sub, badge: c.badge ?? "", current: !!c.current, level: !!c.menu, preview: c.preview ?? { title: c.title, sub, text: "" },
              keep, run, actions: acts };
   }
   function score(ql: string, c, where: var): real {

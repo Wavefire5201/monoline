@@ -49,6 +49,14 @@ process that uses about 45 MB of RAM when idle.
 - **Brightness:** a laptop backlight through `brightnessctl`, or external monitors over DDC/CI through
   `ddcutil` (no root needed where the i2c devices belong to the logged-in user). Scroll `bri` on the
   bar, click it for the brightness menu, or use the keys below. Every display moves together.
+- **Pins:** keep an image on screen, over the windows. `region → pin` (menu › capture, or the
+  `pin-region` shortcut) grabs a region and pins it exactly where it was; a screenshot or a clipboard
+  image pins with `^t`. Drag to move, scroll to zoom, Ctrl+scroll to fade, double-click or Esc to
+  close. Click a pin first for its keys: `c` copies, `s` saves to Screenshots, `e` edits in satty,
+  `0` resets the zoom.
+- **Screenshots** (menu › capture › screenshots): the Screenshots folder, newest first, with a preview.
+  Enter copies one; `^l` lists the rest: pin on screen `^t`, open `^o`, edit `^e`, copy the path `^y`,
+  show in the file manager `^f`, delete to the trash `^x`.
 
 ### Lock, idle and polkit (opt-in)
 
@@ -96,7 +104,7 @@ then switch back and unlock.
   - details show the source app, when it was copied, and characters, words and lines.
 - **Enter pastes** into the window the launcher was opened over, once it has focus again; if another window has it by then (the first one closed), the entry is only copied. `⇧↵` only copies.
 - **Every entry has actions,** each with a shortcut that works straight from the list: pin, delete, edit,
-  open, save, OCR, markdown link, and focus or close an app's window.
+  open, save, OCR, pin on screen, markdown link, and focus or close an app's window.
 - **The menu** (Super+Alt+Space), after Omarchy's: a few short levels instead of one long list.
   - capture, style, toggle, bar, brightness, bluetooth, media, notifications and system, with system last.
   - Enter or → opens a level, and Esc, Backspace or ← goes back.
@@ -128,7 +136,7 @@ Optional:
 - `satty`, to edit clipboard images, and `imv`, to open them;
 - `timedatectl` (systemd), for world clocks in the calculator;
 - `tesseract`, for OCR;
-- `grim` and `slurp`, for screenshots;
+- `grim` and `slurp`, for screenshots and pins;
 - `brightnessctl` (a laptop backlight) or `ddcutil` (external monitors over DDC/CI), for brightness;
 - `hyprlock`, to lock (otherwise `loginctl lock-session`);
 - `uv`, to run an AI usage collector (see Settings).
@@ -167,7 +175,8 @@ Actions whose tool isn't installed don't show up.
    hl.bind("SUPER + N",      hl.dsp.global("monoline:history"))
    hl.bind("SUPER + ALT + space", hl.dsp.global("monoline:menu"))
    hl.bind("SUPER + comma",       hl.dsp.global("monoline:menu-style"))      -- straight into a level:
-   hl.bind("SUPER + ALT + P",     hl.dsp.global("monoline:menu-system"))     -- also menu-bluetooth, menu-brightness
+   hl.bind("SUPER + ALT + P",     hl.dsp.global("monoline:menu-system"))     -- also menu-bluetooth, menu-brightness, menu-screenshots
+   hl.bind("SUPER + SHIFT + P",   hl.dsp.global("monoline:pin-region"))      -- pin a region over the windows
    ```
 
    The OSD follows PipeWire, so plain `wpctl` volume keys are enough. Brightness keys go through monoline,
@@ -239,6 +248,7 @@ What goes online:
 | `osd` | `flash vol\|mic\|bri` |
 | `brightness` | `step <percent>` (negative to dim), `set <percent>`, `get`, `available`, `backend` (`backlight`, `ddc` or empty), `refresh` (after using the monitor's own buttons) |
 | `coffee` | `toggle`, `get` |
+| `pin` | `region` (select one and pin it), `file <path>`, `clear`, `count` |
 | `bar` | `trayToggle`, `calendarToggle`, `sysToggle` |
 | `wm` | `focus <workspace>` |
 | `lock` | `lock`, `isLocked` |

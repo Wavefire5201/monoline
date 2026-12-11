@@ -147,7 +147,7 @@ Scope {
   Apps { id: apps }
   Help { id: help }
   Emoji { id: emoji }
-  Commands { id: cmds; onOpenPath: p => model.enter(p) }
+  Commands { id: cmds; onOpenPath: p => model.enter(p); onUpdated: if (model.mode === "menu") model.refresh(true) }
   // An answer is part of the query's result, so it lands on top and selected (no keep).
   Calc { id: calc; onAnswered: model.refresh() }
   // A deleted row leaves at once, and the selection stays where it was (on the entry after it).

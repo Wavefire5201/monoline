@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fake slurp for t22: answers what $FAKE_SLURP_FILE holds ("x,y wxh"), or fails like a cancelled
+# selection when it is empty.
+f=${FAKE_SLURP_FILE:-}
+[[ -n $f && -s $f ]] || exit 1
+cat "$f"

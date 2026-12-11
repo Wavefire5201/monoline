@@ -194,6 +194,11 @@ Scope {
         run: paste.run,
         actions: [paste, copy].concat(Tools.has("satty") ? [
           a("edit", "edit in satty (copies the result)", "^e", () => root.sh(x, '> "$2" && satty --filename "$2" --copy-command wl-copy --actions-on-enter save-to-clipboard --early-exit; rm -f "$2"', [`${root.thumbDir}/edit-${Date.now()}.png`]))] : []).concat([
+          // Over the windows until closed; the pin owns the file.
+          a("pinscreen", "pin on screen", "^t", () => {
+            const f = `${Pins.dir}/clip-${Date.now()}.png`;
+            Pins.fromCommand(["sh", "-c", `mkdir -p "$(dirname "$2")" && ${root.getCmd} > "$2"`, "sh", x.id, f], f);
+          }),
           // imv if installed, else the desktop's default viewer (the file stays: xdg-open returns at once).
           a("view", Tools.has("imv") ? "open in imv" : "open in image viewer", "^o", () => Tools.has("imv")
             ? root.sh(x, '> "$2" && imv "$2"; rm -f "$2"', [`${root.thumbDir}/view-${Date.now()}.png`])
